@@ -1,0 +1,17 @@
+{
+  "name": "Techno Douai",
+  "short_name": "Techno Douai",
+  "description": "RPG 3D dans les rues de Douai : sauve la ville de Skynet en maîtrisant le programme de technologie (5e, 4e, 3e).",
+  "lang": "fr",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#0a0f1e",
+  "theme_color": "#0a0f1e",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

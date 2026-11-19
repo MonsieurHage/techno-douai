@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0f1e">
+<meta name="color-scheme" content="dark">
+<title>Techno Douai — RPG 3D de technologie (5e–3e)</title>
+<meta name="description" content="RPG 3D dans les vraies rues de Douai : sauve la ville de Skynet en maîtrisant le programme de technologie du cycle 4 (5e, 4e, 3e).">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<script>
+// three.js : copie locale (vendor/three, installée par le workflow GitHub Pages) si elle existe, sinon CDN jsDelivr.
+// La table d'import doit être déclarée avant le premier module : on la fabrique ici, puis on lance js/main.js.
+(function () {
+  var VERSION = '0.160.0';
+  var LOCAL = './vendor/three/', CDN = 'https://cdn.jsdelivr.net/npm/three@' + VERSION + '/';
+  function fail(msg) {
+    function show() {
+      var n = document.getElementById('noscript'); if (!n) return;
+      n.innerHTML = '<div class="card"><h2>Oups…</h2><p></p></div>'; n.firstChild.lastChild.textContent = msg;
+      n.classList.remove('hidden'); var a = document.getElementById('auth'); if (a) a.classList.add('hidden');
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show); else show();
+  }
+  function start(base) {
+    var map = document.createElement('script'); map.type = 'importmap';
+    map.textContent = JSON.stringify({ imports: { 'three': base + 'build/three.module.js', 'three/addons/': base + 'examples/jsm/' } });
+    document.head.appendChild(map);
+    var main = document.createElement('script'); main.type = 'module'; main.src = 'js/main.js';
+    main.onerror = function () { fail('Le moteur 3D (three.js) n’a pas pu être chargé. Vérifie ta connexion Internet puis recharge la page.'); };
+    document.head.appendChild(main);
+  }
+  try {
+    fetch(LOCAL + 'build/three.module.js', { method: 'HEAD' }).then(
+      function (r) { start(r.ok && /javascript/.test(r.headers.get('content-type') || '') ? LOCAL : CDN); },
+      function () { start(CDN); });
+  } catch (e) { start(CDN); }
+})();
+</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="fx"></div>
+
+<!-- ÉCRAN DE CONNEXION (la 3D du collège tourne derrière) -->
+<section id="auth" class="screen">
+  <div class="auth-grid">
+    <div class="hero">
+      <div class="logo">TECHNO<span>DOUAI</span></div>
+      <p class="tag">RPG 3D · technologie 5e → 3e · programme 2024</p>
+      <div class="cta-box">
+        <div class="tabs" id="auth-tabs">
+          <button type="button" data-t="login" class="on">Connexion</button>
+          <button type="button" data-t="register">Créer un compte</button>
+        </div>
+        <form id="auth-form" autocomplete="on">
+          <label>Pseudo
+            <input id="a-pseudo" name="username" maxlength="16" autocomplete="username" required placeholder="ex. LeoDouai59">
+          </label>
+          <label>Mot de passe
+            <input id="a-pw" name="password" type="password" autocomplete="current-password" required placeholder="6 caractères minimum">
+          </label>
+          <label id="a-niv-row" class="hidden">Niveau scolaire
+            <div class="seg" id="a-niv">
+              <button type="button" data-n="5e" class="on">5e</button><button type="button" data-n="4e">4e</button><button type="button" data-n="3e">3e</button>
+            </div>
+          </label>
+          <div id="a-err" class="err" role="alert"></div>
+          <button class="btn primary big" id="a-go" type="submit">Se connecter</button>
+        </form>
+        <div class="row2">
+          <button class="btn ghost" id="a-board" type="button">🏆 Classement</button>
+          <button class="btn ghost" id="a-rules" type="button">📜 Règles</button>
+        </div>
+        <div class="a-mode" id="a-mode"></div>
+      </div>
+      <div class="loadbar"><div id="lb-fill"></div></div>
+      <div id="lb-text" class="lb-text">Préparation de Douai…</div>
+    </div>
+    <aside class="story">
+      <h3>Mission</h3>
+      <p>Skynet, une IA malfaisante, corrompt peu à peu Douai : l’énergie, les données, les machines. Tu es élève au collège Saint-Jean, et ta seule arme est ce que tu as compris en technologie.</p>
+      <ul class="pts">
+        <li><b>La vraie ville</b> : les rues, les bâtiments et les commerces de Douai, jusqu’à la limite de la commune.</li>
+        <li><b>Le collège ouvert</b> : tu pars de l’entrée des élèves, au 229 avenue du Maréchal Leclerc, portail grand ouvert.</li>
+        <li><b>Tout le programme</b> : 9 compétences du cycle 4, de la 5e à la 3e, avec un carnet qui suit ta progression.</li>
+        <li><b>Lowtech</b> : récupère, répare, construis une éolienne, un vélo-générateur, un bouclier anti-Skynet.</li>
+      </ul>
+    </aside>
+  </div>
+</section>
+
+<!-- CHARGEMENT APRÈS CONNEXION -->
+<section id="loading" class="screen hidden">
+  <div class="logo small">TECHNO<span>DOUAI</span></div>
+  <div class="loadbar wide"><div id="ld-fill"></div></div>
+  <div id="ld-text" class="lb-text">Chargement…</div>
+</section>
+
+<!-- HUD -->
+<div id="hud" class="hidden">
+  <div id="card" class="glass">
+    <div class="avatar" id="h-ava">L</div>
+    <div class="who">
+      <div class="nm"><span id="h-pseudo">—</span><span class="chip lv" id="h-niv">5e</span></div>
+      <div class="lvl"><span>Niv. <b id="h-lvl">1</b></span><span id="h-xpt">0 / 40 XP</span><span><b id="h-score">0</b> pts</span></div>
+      <div class="bar xp"><i id="b-xp"></i></div>
+    </div>
+  </div>
+  <div id="bars" class="glass">
+    <div class="row"><span>🛡️ Intégrité</span><div class="bar hp"><i id="b-hp"></i></div><b id="t-hp">100</b></div>
+    <div class="row"><span>⚡ Énergie</span><div class="bar en"><i id="b-en"></i></div><b id="t-en">100</b></div>
+  </div>
+  <div id="tracker" class="glass"></div>
+  <div id="topright">
+    <div id="mini"><canvas id="mm" width="200" height="200"></canvas></div>
+    <div id="clock" class="glass"><span id="h-time">12:00</span><span id="h-street">—</span></div>
+    <div id="sky" class="glass">
+      <div class="row"><span>☠️ Corruption · Skynet</span><b id="t-co">10 %</b></div>
+      <div class="bar co"><i id="b-co"></i></div>
+    </div>
+  </div>
+  <div id="inv" class="glass"></div>
+  <div id="zone"></div>
+  <div id="banner" class="banner"></div>
+  <div id="speedo" class="glass hidden"><b id="sp-v">0</b><span>km/h</span></div>
+  <div id="waypoint" class="hidden"><div class="pin">◆</div><div class="dist" id="wp-d"></div><div class="lbl" id="wp-l"></div></div>
+  <div id="prompt" class="hidden"><kbd id="pr-k">E</kbd><span id="pr-t"></span></div>
+  <div id="toasts" aria-live="polite"></div>
+  <div id="lockhint" class="glass hidden">🖱️ Clique dans la fenêtre pour contrôler la caméra</div>
+  <div id="hint" class="glass"><b>ZQSD</b> bouger · <b>Maj</b> courir · <b>Espace</b> sauter · <b>E</b> interagir · <b>F</b> véhicule · <b>R</b> EMP · <b>M</b> plan · <b>Échap</b> menu</div>
+  <div id="crosshair"></div>
+</div>
+
+<div id="modal" class="hidden"></div>
+<div id="menu" class="hidden"></div>
+<div id="noscript" class="hidden"></div>
+<noscript><div class="noscript-msg">Techno Douai a besoin de JavaScript : active-le dans ton navigateur pour jouer.</div></noscript>
+</body>
+</html>

@@ -1,0 +1,69 @@
+# Déploiement sur GitHub Pages
+#
+# 1. Dans le dépôt : Settings → Pages → Source : « GitHub Actions ».
+# 2. Pousse sur la branche main : le site est publié à https://<utilisateur>.github.io/<depot>/
+#
+# À chaque exécution (push, lancement manuel ou tous les lundis) le workflow :
+#   - télécharge les plans de TOUTE la commune de Douai (OpenStreetMap) et localise l'adresse du collège ;
+#   - installe une copie locale de three.js (le jeu fonctionne aussi sans, via le CDN jsDelivr) ;
+#   - vérifie les données pédagogiques ;
+#   - publie le site.
+name: Déploiement GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Contrôle des données du jeu (programme, questions, missions)
+        run: node tools/check-data.mjs
+
+      - name: Plans de Douai (OpenStreetMap) et adresse du collège
+        run: node tools/fetch-osm.mjs --force
+        continue-on-error: true      # sans ce fichier, le jeu télécharge lui-même les plans au chargement
+
+      - name: Moteur 3D (three.js) en copie locale
+        run: node tools/vendor-three.mjs
+        continue-on-error: true      # sans copie locale, le jeu utilise le CDN jsDelivr
+
+      - name: Assemblage du site
+        run: |
+          mkdir _site
+          cp -r index.html icon.svg icon-192.png icon-512.png manifest.webmanifest css js _site/
+          if [ -d data ]; then cp -r data _site/data; fi
+          if [ -d vendor ]; then cp -r vendor _site/vendor; fi
+          touch _site/.nojekyll
+          du -sh _site/* | sort -h
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deployment
+        uses: actions/deploy-pages@v4

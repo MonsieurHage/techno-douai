@@ -624,6 +624,17 @@ export class World {
       if (visible !== cell.group.visible) cell.group.visible = visible;
       cell.offT = visible ? 0 : cell.offT + 1;
     }
+    // Le collège est un groupe à part : même traitement quand il sort du champ.
+    if (this.college && this.college.group) {
+      const G = this.college.G;
+      const far = Math.hypot(camera.position.x - G[0], camera.position.z - G[1]) > 180;
+      let vis = !far;                                  // jamais de clignotement quand on est dans le collège
+      if (far) {
+        const cw = e[3] * G[0] + e[7] * 8 + e[11] * G[1] + e[15];
+        if (cw > 0.01) { v.set(G[0], 8, G[1]).applyMatrix4(this._vp); vis = v.x > -1.7 && v.x < 1.7 && v.y > -1.7 && v.y < 1.7 && v.z > -1.7 && v.z < 1.7; }
+      }
+      this.college.group.visible = vis;
+    }
   }
 
   makeSigns(c) {

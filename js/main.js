@@ -539,8 +539,13 @@ function buildMapBase() {
     for (const r of world.rd) { if (r.w < lo || r.w >= hi) continue; r.pts.forEach(([x, z], i) => (i ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z)))); }
     g.stroke();
   }
-  g.strokeStyle = '#a7a39a'; g.lineWidth = Math.max(1, 3 * k); g.setLineDash([6, 5]); g.beginPath();
-  for (const r of world.rl) r.pts.forEach(([x, z], i) => (i ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z)))); g.stroke(); g.setLineDash([]);
+  // voies ferrées : ballast clair + deux files de rails
+  for (const r of world.rl) {
+    g.strokeStyle = '#6b675f'; g.lineWidth = Math.max(2, 4.2 * k); g.beginPath(); r.pts.forEach(([x, z], i) => (i ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z)))); g.stroke();
+    g.strokeStyle = '#d8d2c4'; g.lineWidth = Math.max(1, 1.1 * k); g.beginPath(); r.pts.forEach(([x, z], i) => (i ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z)))); g.stroke();
+  }
+  const site = world.college.site;
+  if (site && site.poly) { g.beginPath(); trace(site.poly); g.fillStyle = 'rgba(242,193,78,.16)'; g.fill(); g.strokeStyle = '#f2c14e'; g.lineWidth = 2.5; g.stroke(); }
   if (world.boundary) { g.strokeStyle = '#ffaa00'; g.lineWidth = 3; g.beginPath(); trace(world.boundary); g.stroke(); }
   return cv;
 }
@@ -550,6 +555,7 @@ function mapMarkers() {
   for (const st of G.stations) out.push({ x: st.x, z: st.z, c: '#ffd23f', r: 4 });
   for (const sp of G.spots) if (sp.avail) out.push({ x: sp.x, z: sp.z, c: '#4cff9a', r: 3 });
   for (const d of G.drones) out.push({ x: d.m.position.x, z: d.m.position.z, c: '#ff2d55', r: 4 });
+  for (const L of world.landmarks) out.push({ x: L.x, z: L.z, c: '#fff', r: 5, ico: L.kind === 'church' ? '⛪' : L.kind === 'belfry' ? '🏰' : '🚉' });
   if (t) out.push({ x: t.x, z: t.z, c: '#00e5ff', r: 7 });
   return out;
 }
@@ -599,7 +605,7 @@ function updatePlayer(dt) {
   let dx = fx * iz + rx * ix, dz = fz * iz + rz * ix; const l = Math.hypot(dx, dz); if (l > 0) { dx /= l; dz /= l; }
   const wantSprint = (keys.ShiftLeft || keys.ShiftRight) && S.energie > 0 && l > 0;
   let sp = wantSprint ? 8.2 : 4.6; if (S.energie <= 0) sp *= 0.5;
-  if (wantSprint) S.energie = Math.max(0, S.energie - 2.2 * dt);
+  if (wantSprint) S.energie = Math.max(0, S.energie - 0.8 * dt);
   const k = 1 - Math.exp(-12 * dt); P.vx = lerp(P.vx, dx * sp, k); P.vz = lerp(P.vz, dz * sp, k);
   let nx = P.x + P.vx * dt, nz = P.z + P.vz * dt;
   [nx, nz] = world.resolve(nx, nz, 0.42);
@@ -627,7 +633,7 @@ function driveCar(dt) {
   if (!world.inBounds(rx, rz)) { rx = c.x; rz = c.z; c.speed *= 0.2; }
   c.x = rx; c.z = rz;
   c.group.position.set(c.x, 0, c.z); c.group.rotation.y = c.h; c.wheels.forEach(w => { w.rotation.x += c.speed * dt * 2.6; });
-  S.dist += 0; P.x = c.x; P.z = c.z; S.energie = Math.max(0, S.energie - (0.12 + Math.abs(c.speed) * 0.025) * dt);
+  S.dist += 0; P.x = c.x; P.z = c.z; S.energie = Math.max(0, S.energie - (0.05 + Math.abs(c.speed) * 0.008) * dt);
   if (!(performance.now() - cam.lastMouse < 1500) && Math.abs(c.speed) > 2) cam.yaw += wrapPi(c.h + Math.PI - cam.yaw) * (1 - Math.exp(-2.2 * dt));
 }
 
@@ -717,7 +723,14 @@ function drawMinimap() {
     for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) { const cell = world.cells.get((cx + dx) + ',' + (cz + dz)); if (!cell) continue; for (const sg of cell.segs) if ((sg[4] >= 6.5) === wide) { mctx.moveTo(sg[0], sg[1]); mctx.lineTo(sg[2], sg[3]); } }
     mctx.stroke();
   }
+  mctx.strokeStyle = '#d8d2c4'; mctx.lineWidth = 1.6; mctx.beginPath();       // voies ferrées
+  for (const r of world.rl) for (let i = 0; i < r.pts.length - 1; i++) { const A = r.pts[i], B = r.pts[i + 1]; if (Math.abs(A[0] - P.x) > 180 || Math.abs(A[1] - P.z) > 180) continue; mctx.moveTo(A[0], A[1]); mctx.lineTo(B[0], B[1]); }
+  mctx.stroke();
+  const site = world.college.site;                                            // emprise réelle de Saint-Jean
+  if (site && site.poly) { mctx.strokeStyle = '#f2c14e'; mctx.lineWidth = 2; mctx.beginPath(); site.poly.forEach(([x, z], i) => (i ? mctx.lineTo(x, z) : mctx.moveTo(x, z))); mctx.closePath(); mctx.stroke(); }
   const dot = (x, z, col, r) => { mctx.fillStyle = col; mctx.beginPath(); mctx.arc(x, z, r / s, 0, 6.283); mctx.fill(); };
+  mctx.font = `700 ${13 / s}px sans-serif`; mctx.textAlign = 'center'; mctx.textBaseline = 'middle';
+  for (const L of world.landmarks) if (Math.hypot(L.x - P.x, L.z - P.z) < 180) mctx.fillText(L.kind === 'church' ? '⛪' : L.kind === 'belfry' ? '🏰' : '🚉', L.x, L.z);
   for (const st of G.stations) dot(st.x, st.z, '#ffd23f', 3.5);
   for (const sp of G.spots) if (sp.avail) dot(sp.x, sp.z, '#4cff9a', 3);
   for (const d of G.drones) dot(d.m.position.x, d.m.position.z, '#ff2d55', 4);
@@ -753,15 +766,16 @@ function sim(dt) {
   const C = world.college, sc = C.L2W(0, -12), safe = Math.hypot(P.x - sc[0], P.z - sc[1]) < 21;
   if (safe !== G.safe) { G.safe = safe; if (safe) { clearDrones(); ui.toast('🏫 Zone protégée : les drones de Skynet n’entrent pas au collège.', 'ok', 3500); } }
   updateTraffic(dt); updateDrones(dt); updateFx(dt);
-  if (S.crafted.includes('eolienne')) S.energie = Math.min(S.energieMax, S.energie + 0.3 * dt);
+  if (S.crafted.includes('eolienne')) S.energie = Math.min(S.energieMax, S.energie + 0.6 * dt);
   S.corruption = Math.min(100, S.corruption + dt * (S.bossDone ? 0.015 : 0.07));
   G.taunt -= dt; if (G.taunt <= 0) { G.taunt = 70 + Math.random() * 60; if (S.corruption > 25) skyLine(); }
   if (S.integrite <= 0) respawn('Tu es hors d’état : retour au collège.', 0.6);
   else if (S.corruption >= 100) { respawn('Skynet prend le contrôle du quartier ! Retour au collège.', 0.8); S.corruption = 70; }
-  world.update(P.x, P.z, OPT.dist);
+  updateCamera(dt); placeSkyBodies();
+  world.cull(camera);                      // ne garde que les quartiers réellement à l'écran
+  world.update(P.x, P.z, OPT.dist);        // puis mise à jour des quartiers proches / enseignes visibles
   const best = nearestInter(), car = nearCar();
   ui.prompt(P.car ? 'F : descendre du véhicule' : best ? best.label : car ? 'F : monter dans le véhicule' : '');
-  updateCamera(dt); placeSkyBodies();
   if ((strT += dt) > 0.6) { strT = 0; updateStreet(); }
   if ((mapT += dt) > 0.09) { mapT = 0; drawMinimap(); }
   if ((uiT += dt) > 0.1) { uiT = 0; ui.hud(S, { street: G.street, trackerHtml: trackerHtml(), speedKmh: P.car ? Math.abs(P.car.speed) * 3.6 : null }); const lh = $('#lockhint'); if (lh) lh.classList.toggle('hidden', !!document.pointerLockElement || G.noLock); }
@@ -787,7 +801,7 @@ function frame(now) {
     else if (worldReady) {            // décor des écrans de connexion : survol du collège
       G.t += dt; orbit += dt * 0.08; const C = world.college; if ((orbT += dt) > 0.5) { orbT = 0; applyTime(10.5); }
       camera.position.set(C.G[0] + Math.cos(orbit) * 70, 28, C.G[1] + Math.sin(orbit) * 70); camera.lookAt(C.G[0], 6, C.G[1]);
-      world.update(C.G[0], C.G[1], 420); placeSkyBodies();
+      placeSkyBodies(); world.cull(camera); world.update(C.G[0], C.G[1], 420);
       sun.position.set(C.G[0] + 80, 120, C.G[1] + 40); sun.target.position.set(C.G[0], 0, C.G[1]); sun.target.updateMatrixWorld();
     }
     renderer.render(scene, camera);

@@ -2,7 +2,7 @@
 //  TECHNO DOUAI — configuration
 // ============================================================
 export const CONFIG = {
-  version: '1.1.0',
+  version: '1.2.0',
 
   // Origine du monde 3D = Institution Saint-Jean, 246 rue Saint-Jean, 59500 Douai
   // (coordonnées Wikipédia : 50.37018806 N, 3.08497972 E). Sert uniquement de repère.

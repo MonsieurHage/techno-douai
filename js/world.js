@@ -18,8 +18,23 @@ const CAR_TYPES = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiar
 const BRICKS = [0xb5543a, 0xa4573f, 0xc77b52, 0x9a6a4f, 0xe8dcc0, 0xf0ece4, 0xc9c4b8, 0xe9d9a6, 0xb86a4b, 0xd9cbb0];
 const ROOFS = [0x4b4f58, 0x9c4a32, 0x6c7480, 0x5a4a45];
 const SHOP_COLORS = ['#b3202a', '#1f5fa8', '#1d7a4f', '#7a3b8f', '#c2691a', '#222a35', '#9c1f5e', '#12797f'];
-const SIGN_AMENITY = new Set(['restaurant', 'cafe', 'fast_food', 'bar', 'pub', 'bank', 'pharmacy', 'post_office', 'library', 'school', 'college', 'townhall', 'cinema', 'theatre', 'ice_cream', 'dentist', 'doctors']);
-const SHOP_ICON = { bakery: '🥖', supermarket: '🛒', convenience: '🛒', clothes: '👕', shoes: '👟', hairdresser: '💈', beauty: '💅', pharmacy: '⚕️', books: '📚', butcher: '🥩', florist: '💐', jewelry: '💍', mobile_phone: '📱', electronics: '💻', optician: '👓', bicycle: '🚲', car_repair: '🔧', restaurant: '🍽️', cafe: '☕', bar: '🍺', pub: '🍺', fast_food: '🍔', bank: '🏦', post_office: '📮', library: '📚', cinema: '🎬', theatre: '🎭', ice_cream: '🍦', dentist: '🦷', doctors: '⚕️', school: '🎓', college: '🎓', townhall: '🏛️' };
+const SIGN_AMENITY = new Set(['restaurant', 'cafe', 'fast_food', 'bar', 'pub', 'bank', 'pharmacy', 'post_office', 'library', 'school', 'college', 'townhall', 'cinema', 'theatre', 'ice_cream', 'dentist', 'doctors', 'place_of_worship']);
+const SHOP_ICON = { bakery: '🥖', supermarket: '🛒', convenience: '🛒', clothes: '👕', shoes: '👟', hairdresser: '💈', beauty: '💅', pharmacy: '⚕️', books: '📚', butcher: '🥩', florist: '💐', jewelry: '💍', mobile_phone: '📱', electronics: '💻', optician: '👓', bicycle: '🚲', car_repair: '🔧', restaurant: '🍽️', cafe: '☕', bar: '🍺', pub: '🍺', fast_food: '🍔', bank: '🏦', post_office: '📮', library: '📚', cinema: '🎬', theatre: '🎭', ice_cream: '🍦', dentist: '🦷', doctors: '⚕️', school: '🎓', college: '🎓', townhall: '🏛️', place_of_worship: '⛪', station: '🚉' };
+
+const lerpPt = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+// Décalage latéral d'un point d'une voie (A→B) pour poser les deux files de rails.
+function offsetPt(A, B, d) {
+  const dx = B[0] - A[0], dz = B[1] - A[1], l = Math.hypot(dx, dz) || 1;
+  return [A[0] - dz / l * d, A[1] + dx / l * d];
+}
+
+// Type de repère architectural déduit des tags OpenStreetMap (églises, beffrois, gares)
+function landmarkKind(t) {
+  if (t.historic === 'tower' || t['tower:type'] === 'bell_tower' || t.man_made === 'tower' || (t.building || '').toLowerCase() === 'tower') return 'belfry';
+  if (/^(church|cathedral|chapel)$/i.test(t.building || '') || t.amenity === 'place_of_worship') return 'church';
+  if (t.railway === 'station' || t.building === 'train_station' || t.public_transport === 'platform' || t.railway === 'train_station_entrance') return 'station';
+  return '';
+}
 
 function canvasTex(w, h, draw, rep = true) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -90,7 +105,9 @@ export class World {
     this.exclusions = []; this.stats = { buildings: 0, roads: 0, shops: 0, trees: 0, relations: 0 };
     this.boundary = null; this.bounds = null; this.collegeHint = null; this.college = null;
     this.bl = []; this.rd = []; this.wl = []; this.wp = []; this.gp = []; this.rl = []; this.crossNodes = []; this.boundaryRings = [];
+    this.landmarks = []; this.schoolSites = []; this.sleepers = [];
     this.initMaterials();
+    this._vp = new THREE.Matrix4(); this._planes = new Array(6).fill(null);
     this.root = new THREE.Group(); scene.add(this.root);
   }
 
@@ -135,6 +152,14 @@ export class World {
     this.pathMat = new THREE.MeshStandardMaterial({ map: path, roughness: 1, ...po });
     this.sideMat = new THREE.MeshStandardMaterial({ color: 0x9c9a94, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, side: THREE.DoubleSide });
     this.railMat = new THREE.MeshStandardMaterial({ color: 0x4a4540, roughness: 1, ...po });
+    const ballast = canvasTex(64, 64, (x, w, h) => {
+      x.fillStyle = '#69665f'; x.fillRect(0, 0, w, h);
+      for (let i = 0; i < 500; i++) { const v = 80 + Math.random() * 70 | 0; x.fillStyle = `rgba(${v},${v - 2},${v - 6},.35)`; x.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
+    });
+    ballast.repeat.set(1, 1);
+    this.ballastMat = new THREE.MeshStandardMaterial({ map: ballast, roughness: 1, ...po });
+    this.steelMat = new THREE.MeshStandardMaterial({ color: 0xb9bec4, roughness: 0.35, metalness: 0.75 });
+    this.sleeperMat = new THREE.MeshStandardMaterial({ color: 0x4b3829, roughness: 0.95 });
     this.waterMat = new THREE.MeshStandardMaterial({ color: 0x2f6f8f, roughness: 0.15, metalness: 0.2, ...po });
     this.greenMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, side: THREE.DoubleSide });
     this.glassMat = new THREE.MeshStandardMaterial({ color: 0x1c2b3a, roughness: 0.1, metalness: 0.4, emissive: new THREE.Color(0x000000) });
@@ -154,8 +179,8 @@ export class World {
   cellAt(cx, cz) {
     const k = cx + ',' + cz; let c = this.cells.get(k);
     if (!c) {
-      c = { cx, cz, k, group: new THREE.Group(), solids: [], shops: [], paths: [], segs: [], blds: [], geoms: { wall: [], roof: [], green: [] },
-        rib: { road: new Ribbon(), street: new Ribbon(), path: new Ribbon(), side: new Ribbon(), water: new Ribbon(), rail: new Ribbon() }, signs: null, built: false, vis: true };
+      c = { cx, cz, k, group: new THREE.Group(), solids: [], shops: [], paths: [], segs: [], blds: [], sleepers: [], geoms: { wall: [], roof: [], green: [] },
+        rib: { road: new Ribbon(), street: new Ribbon(), path: new Ribbon(), side: new Ribbon(), water: new Ribbon(), rail: new Ribbon(), ballast: new Ribbon(), steel: new Ribbon() }, signs: null, built: false, vis: true, offT: 0 };
       this.cells.set(k, c); this.root.add(c.group);
     }
     return c;
@@ -178,6 +203,27 @@ export class World {
 
   parse(els) {
     const P = g => g.filter(q => q && isFinite(q.lat)).map(q => proj(q.lat, q.lon));
+    // Relations multipolygones : bâtiments d'église et emprises scolaires fermées
+    // (l'API Overpass renvoie parfois le contour dans une relation plutôt que dans un way).
+    const byId = new Map(els.map(e => [e.type + '/' + e.id, e]));
+    for (const e of els) {
+      if (e.type === 'relation' && e.tags && (e.tags.type === 'multipolygon' || e.tags.building || e.tags.amenity)) {
+        const parts = [];
+        for (const m of e.members || []) if (m.type === 'way' && m.role === 'outer') {
+          const w = byId.get('way/' + m.ref), g = w && w.geometry;
+          if (g && g.length > 1) parts.push(P(g));
+        }
+        const ring = assembleRings(parts)[0], t = e.tags;
+        if (ring && ring.length > 2) {
+          const kind = landmarkKind(t);
+          if (t.building || kind === 'church' || kind === 'belfry') {
+            this.bl.push({ id: e.id, poly: ring, holes: [], t: t.building ? t : { ...t, building: 'yes' }, kind });
+            if (t.name) this.named.push({ n: t.name.toLowerCase(), x: centroid(ring)[0], z: centroid(ring)[1], k: 'building', t });
+          }
+          if (/saint.?jean/i.test(t.name || '') && (t.amenity === 'school' || t.amenity === 'college')) this.schoolSites.push({ id: e.id, poly: ring, holes: [], t });
+        }
+      }
+    }
     for (const e of els) {
       const t = e.tags || {};
       if (e.type === 'node') {
@@ -186,19 +232,34 @@ export class World {
         if (t.natural === 'tree') { this.treePts.push([x, z]); continue; }
         if (t.highway === 'crossing') { this.crossNodes.push([x, z]); continue; }
         if (t.name) {
-          this.named.push({ n: t.name.toLowerCase(), x, z, k: t.railway === 'station' ? 'station' : 'poi', t });
-          if (t.shop || SIGN_AMENITY.has(t.amenity)) this.pois.push({ x, z, name: t.name, type: t.shop || t.amenity });
+          const kind = landmarkKind(t);
+          this.named.push({ n: t.name.toLowerCase(), x, z, k: t.railway === 'station' || kind === 'station' ? 'station' : 'poi', t });
+          if (t.shop || SIGN_AMENITY.has(t.amenity) || kind === 'station') this.pois.push({ x, z, name: t.name, type: t.shop || t.amenity || (kind === 'station' ? 'station' : '') });
+          if (kind) this.landmarks.push({ kind, x, z, name: t.name, t });
         }
       } else if (e.type === 'way') {
         if (!e.geometry || e.geometry.length < 2) continue;
         const pts = P(e.geometry); if (pts.length < 2) continue;
         const closed = pts.length > 3 && Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) < 0.05;
         const ring = closed ? pts.slice(0, -1) : pts;
-        if (closed && t.name && (t.shop || SIGN_AMENITY.has(t.amenity))) { const [x, z] = centroid(ring); this.pois.push({ x, z, name: t.name, type: t.shop || t.amenity }); }
-        if (t.building) {
+        const kind = landmarkKind(t);
+        const regLandmark = (x, z) => { if (kind && t.name) this.landmarks.push({ kind, x, z, name: t.name, t, poly: closed ? ring : null }); };
+        if (closed && t.name && (t.shop || SIGN_AMENITY.has(t.amenity) || kind === 'station')) {
+          const [x, z] = centroid(ring); this.pois.push({ x, z, name: t.name, type: t.shop || t.amenity || (kind === 'station' ? 'station' : '') });
+        }
+        // Une église / une tour peut être taguée sans `building` : on lui donne une emprise de secours.
+        if (t.building || (closed && (kind === 'church' || kind === 'belfry'))) {
           if (!closed || ring.length < 3 || Math.abs(polyArea(ring)) < 6) continue;
-          this.bl.push({ id: e.id, poly: ring, holes: [], t });
-          if (t.name) { const [x, z] = centroid(ring); this.named.push({ n: t.name.toLowerCase(), x, z, k: 'building', t }); }
+          this.bl.push({ id: e.id, poly: ring, holes: [], t: t.building ? t : { ...t, building: 'yes' }, kind });
+          if (t.name) { const [x, z] = centroid(ring); this.named.push({ n: t.name.toLowerCase(), x, z, k: 'building', t }); regLandmark(x, z); }
+          if (/saint.?jean/i.test(t.name || '') && (t.amenity === 'school' || t.amenity === 'college')) this.schoolSites.push({ id: e.id, poly: ring, holes: [], t });
+        } else if (closed && (t.amenity === 'school' || t.amenity === 'college')) {
+          // Vrai emprise de l'établissement : sert à caler les proportions de la reconstitution.
+          this.schoolSites.push({ id: e.id, poly: ring, holes: [], t });
+          if (t.name) { const [x, z] = centroid(ring); this.named.push({ n: t.name.toLowerCase(), x, z, k: 'poi', t }); }
+        } else if (kind === 'station') {
+          const [x, z] = closed ? centroid(ring) : pts[pts.length >> 1];
+          if (t.name) { this.named.push({ n: t.name.toLowerCase(), x, z, k: 'station', t }); this.pois.push({ x, z, name: t.name, type: 'station' }); regLandmark(x, z); }
         } else if (t.highway) {
           if (t.name && (t.area === 'yes' || t.highway === 'pedestrian')) this.named.push({ n: t.name.toLowerCase(), x: pts[pts.length >> 1][0], z: pts[pts.length >> 1][1], k: 'road', t, pts });
           if (t.area === 'yes' && closed && ring.length >= 3 && Math.abs(polyArea(ring)) > 20) this.gp.push({ poly: ring, holes: [], paved: true });     // places et zones piétonnes dessinées en surface
@@ -208,7 +269,11 @@ export class World {
           if (!(Number(t.width) > 0) && lanes > 0 && CAR_TYPES.has(t.highway)) w = Math.max(5, Math.min(16, lanes * 3.1 + 1.2));
           this.rd.push({ id: e.id, pts, t, w });
           if (t.name) this.named.push({ n: t.name.toLowerCase(), x: pts[pts.length >> 1][0], z: pts[pts.length >> 1][1], k: 'road', t, pts });
-        } else if (t.railway === 'rail') this.rl.push({ pts });
+        } else if (t.railway === 'rail' || t.railway === 'disused' || t.railway === 'light_rail') {
+          this.rl.push({ pts, disused: t.railway === 'disused' });
+        } else if (t.railway === 'platform' || t.public_transport === 'platform') {
+          this.sleepers.push({ kind: 'platform', poly: closed ? ring : null, pts });
+        }
         else if (t.waterway) {
           this.wl.push({ pts, w: t.waterway === 'stream' ? 2.5 : (t.waterway === 'canal' ? 9 : 12) });
           if (t.name) this.named.push({ n: t.name.toLowerCase(), x: pts[pts.length >> 1][0], z: pts[pts.length >> 1][1], k: 'water', t, pts });
@@ -225,7 +290,10 @@ export class World {
         this.stats.relations++;
         outers.forEach((poly, k) => {
           const holes = inners.filter(h => pointInPoly(h[0][0], h[0][1], poly));
-          if (t.building) { if (Math.abs(polyArea(poly)) >= 6) this.bl.push({ id: e.id * 8 + k, poly, holes, t }); }
+          if (t.building || landmarkKind(t) === 'church') {
+            if (Math.abs(polyArea(poly)) >= 6) this.bl.push({ id: e.id * 8 + k, poly, holes, t, kind: landmarkKind(t) });
+          }
+          if (/saint.?jean/i.test(t.name || '') && (t.amenity === 'school' || t.amenity === 'college')) this.schoolSites.push({ id: e.id * 8 + k, poly, holes, t });
           else if (t.natural === 'water') this.wp.push({ poly, holes });
           else if (t.leisure || t.landuse) this.gp.push({ poly, holes, forest: t.landuse === 'forest', park: t.leisure === 'park' || t.leisure === 'garden', pitch: t.leisure === 'pitch' || t.leisure === 'playground' });
         });
@@ -281,7 +349,18 @@ export class World {
       const A = w.pts[i], B = w.pts[i + 1], c = this.cellOf((A[0] + B[0]) / 2, (A[1] + B[1]) / 2);
       c.rib.water.line([A, B], w.w, 0.02); if (i > 0) c.rib.water.disc(A[0], A[1], w.w / 2, 0.02);
     }
-    for (const w of this.rl) for (let i = 0; i < w.pts.length - 1; i++) { const A = w.pts[i], B = w.pts[i + 1]; this.cellOf((A[0] + B[0]) / 2, (A[1] + B[1]) / 2).rib.rail.line([A, B], 2.8, 0.025); }
+    // Voies ferrées : ballast, deux rails d'acier et traverses, comme vues depuis la gare.
+    for (const w of this.rl) for (let i = 0; i < w.pts.length - 1; i++) {
+      const A = w.pts[i], B = w.pts[i + 1], c = this.cellOf((A[0] + B[0]) / 2, (A[1] + B[1]) / 2);
+      c.rib.ballast.line([A, B], 4.1, 0.021);
+      c.rib.steel.line([offsetPt(A, B, -0.72), offsetPt(B, A, 0.72)], 0.13, 0.045);
+      c.rib.steel.line([offsetPt(A, B, 0.72), offsetPt(B, A, -0.72)], 0.13, 0.045);
+      const len = Math.hypot(B[0] - A[0], B[1] - A[1]);
+      for (let d = 1.3; d < len; d += 1.45) {
+        const [sx, sz] = lerpPt(A, B, d / len); c.sleepers.push({ x: sx, z: sz, a: Math.atan2(B[0] - A[0], B[1] - A[1]), disused: w.disused });
+      }
+    }
+    for (const p of this.sleepers) if (p.kind === 'platform' && p.poly) this.flatPoly(p.poly, [], 0.017, 0x9b978d);
 
     // passages piétons (nœuds highway=crossing posés sur une chaussée)
     for (const [x, z] of this.crossNodes) {
@@ -306,6 +385,7 @@ export class World {
       if (!this.excluded(b.poly, bb)) { this.addBuilding(b, bb); this.stats.buildings++; }
       if (++done % 250 === 0) { onProgress(0.25 + 0.6 * done / n, `Bâtiments ${done}/${n}…`); await yieldUI(); }
     }
+    this.addLandmarks();
     for (const p of this.pois) { this.cellOf(p.x, p.z).shops.push(p); this.stats.shops++; }
     this.buildCollegeMeshes();
 
@@ -370,6 +450,49 @@ export class World {
     return g;
   }
 
+  // Églises : clocher, flèche et croix. Beffroi : tour crénelée et horloge.
+  // Tout est dessiné à partir des tags OSM et ajouté aux géométries du quartier.
+  addLandmarks() {
+    const put = (geo, col, cell, bucket) => { if (!geo) return; const g = geo.toNonIndexed(); colorize(g, col); cell.geoms[bucket].push(g); };
+    const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
+    for (const L of this.landmarks) {
+      if (L.kind === 'station') continue;
+      let b = this.bl.find(x => x.t && x.t.name === L.name);
+      if (!b) {
+        let bd = 1e9;
+        for (const x of this.bl) { const [cx, cz] = centroid(x.poly), d = Math.hypot(cx - L.x, cz - L.z); if (d < bd && d < 60) { bd = d; b = x; } }
+      }
+      const o = b ? obb(b.poly) : null;
+      const cx = o ? o.cx : L.x, cz = o ? o.cz : L.z, ang = o ? o.ang : 0;
+      const cell = this.cellOf(cx, cz);
+      const lv = parseFloat((b && b.t && b.t['building:levels']) || 0);
+      const base = lv > 0 ? lv * 3.1 + 1.2 : (L.kind === 'belfry' ? 36 : 15);
+      if (L.kind === 'church') {
+        const half = o ? Math.max(o.hu, o.hv) : 24;
+        const tw = clampN(half * 0.42, 6, 14), th = base + 9;
+        const alongU = o ? o.hu >= o.hv : true, off = Math.min(half * 0.72, 18);
+        const tx = cx + (alongU ? Math.cos(ang) * off : -Math.sin(ang) * off);
+        const tz = cz + (alongU ? Math.sin(ang) * off : Math.cos(ang) * off);
+        put(new THREE.BoxGeometry(tw, th, tw).rotateY(-ang).translate(tx, th / 2, tz), 0xd8d0be, cell, 'wall');
+        put(new THREE.CylinderGeometry(0.1, tw * 0.72, tw * 1.45, 4).rotateY(-ang + Math.PI / 4).translate(tx, th + tw * 0.72, tz), 0x4b5666, cell, 'roof');
+        const cy = th + tw * 1.45;
+        put(new THREE.BoxGeometry(0.3, 2, 0.3).translate(tx, cy + 1, tz), 0xf2c14e, cell, 'roof');
+        put(new THREE.BoxGeometry(1.3, 0.3, 0.3).rotateY(-ang).translate(tx, cy + 1.3, tz), 0xf2c14e, cell, 'roof');
+      } else {
+        const tw = clampN(o ? Math.min(o.hu, o.hv) * 1.05 : 12, 9, 18), th = base + 14;
+        put(new THREE.BoxGeometry(tw, th, tw).rotateY(-ang).translate(cx, th / 2, cz), 0xcbb99a, cell, 'wall');
+        for (const sx of [-1, 1]) for (let k = -2; k <= 2; k++) {
+          const a = k * tw / 5, ocx = cx + a * Math.cos(ang) - sx * tw / 2 * Math.sin(ang), ocz = cz + a * Math.sin(ang) + sx * tw / 2 * Math.cos(ang);
+          put(new THREE.BoxGeometry(tw / 6, 1.4, 0.8).rotateY(-ang).translate(ocx, th + 0.7, ocz), 0xcbb99a, cell, 'wall');
+        }
+        const fz = cz + tw / 2 + 0.25;
+        put(new THREE.CylinderGeometry(2.1, 2.1, 0.3, 20).rotateX(Math.PI / 2).translate(cx, th - 5, fz), 0xf5f1e6, cell, 'wall');
+        put(new THREE.BoxGeometry(0.22, 1.4, 0.2).translate(cx, th - 4.4, fz + 0.25), 0x222831, cell, 'roof');
+        put(new THREE.BoxGeometry(1, 0.2, 0.2).translate(cx + 0.4, th - 5, fz + 0.25), 0x222831, cell, 'roof');
+      }
+    }
+  }
+
   addSolid(poly, bb, custom = false, h = 8) {
     const s = { poly, bb, custom, h };
     for (let cx = Math.floor(bb[0] / CELL); cx <= Math.floor(bb[2] / CELL); cx++) for (let cz = Math.floor(bb[1] / CELL); cz <= Math.floor(bb[3] / CELL); cz++) this.cellAt(cx, cz).solids.push(s);
@@ -393,14 +516,22 @@ export class World {
   }
 
   finishCell(c) {
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s3 = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0);
     const add = m => { if (m) { m.matrixAutoUpdate = false; c.group.add(m); } };
     if (c.geoms.wall.length) { const g = mergeGeometries(c.geoms.wall); if (g) { const m = new THREE.Mesh(g, this.wallMat); m.castShadow = true; m.receiveShadow = true; add(m); } }
     if (c.geoms.roof.length) { const g = mergeGeometries(c.geoms.roof); if (g) { const m = new THREE.Mesh(g, this.roofMat); m.castShadow = true; m.receiveShadow = true; add(m); } }
     if (c.geoms.green.length) { const g = mergeGeometries(c.geoms.green); if (g) { const m = new THREE.Mesh(g, this.greenMat); m.receiveShadow = true; add(m); } }
     add(c.rib.side.mesh(this.sideMat)); add(c.rib.road.mesh(this.roadMat)); add(c.rib.street.mesh(this.streetMat)); add(c.rib.path.mesh(this.pathMat));
-    add(c.rib.water.mesh(this.waterMat)); add(c.rib.rail.mesh(this.railMat));
+    add(c.rib.water.mesh(this.waterMat)); add(c.rib.ballast.mesh(this.ballastMat)); add(c.rib.steel.mesh(this.steelMat)); add(c.rib.rail.mesh(this.railMat));
+    if (c.sleepers.length) {
+      const tie = new THREE.InstancedMesh(new THREE.BoxGeometry(2.8, 0.16, 0.28), this.sleeperMat, c.sleepers.length);
+      c.sleepers.forEach((s, i) => {
+        m4.identity(); q.setFromAxisAngle(up, s.a); p.set(s.x, 0.04, s.z); s3.set(1, 1, 1); m4.compose(p, q, s3); tie.setMatrixAt(i, m4);
+      });
+      tie.frustumCulled = false; add(tie);
+    }
     for (const k of Object.keys(c.geoms)) c.geoms[k].forEach(g => g.dispose());
-    c.geoms = { wall: [], roof: [], green: [] }; c.rib = null; c.built = true;
+    c.geoms = { wall: [], roof: [], green: [] }; c.rib = null; c.sleepers = []; c.built = true;
   }
 
   buildInstanced() {
@@ -458,10 +589,41 @@ export class World {
     const R = radius + CELL;
     for (const c of this.cells.values()) {
       const dx = (c.cx + 0.5) * CELL - px, dz = (c.cz + 0.5) * CELL - pz, d = Math.hypot(dx, dz), v = d < R;
-      if (v !== c.vis) { c.vis = v; c.group.visible = v; }
-      if (v && c.shops.length) { if (d < 230 && !c.signs) this.makeSigns(c); else if (d > 330 && c.signs) this.dropSigns(c); }
+      if (v !== c.vis) { c.vis = v; if (!v) c.group.visible = false; }
+      // Une enseigne (CanvasTexture) n'est créée que pour un quartier proche ET réellement visible à l'écran.
+      if (v && c.shops.length && c.group.visible) { if (d < 230 && !c.signs) this.makeSigns(c); else if (d > 330 && c.signs) this.dropSigns(c); }
     }
     this.ground.position.x = Math.round(px / 8) * 8; this.ground.position.z = Math.round(pz / 8) * 8;
+  }
+
+  // Frustum culling : un quartier n'est dessiné QUE s'il est dans le champ de la caméra.
+  // Test des 8 coins de la cellule dans l'espace de projection (marge de 15 % pour éviter
+  // tout clignotement sur les bords de l'écran). Les enseignes déjà créées sont conservées.
+  cull(camera) {
+    if (!camera) return;
+    camera.updateMatrixWorld();
+    if (!this._vp) this._vp = new THREE.Matrix4();
+    this._vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    const e = this._vp.elements, v = new THREE.Vector3(), M = 1.15;
+    for (const cell of this.cells.values()) {
+      if (!cell.built || !cell.vis) continue;
+      let visible = false;
+      const x0 = cell.cx * CELL, x1 = (cell.cx + 1) * CELL, z0 = cell.cz * CELL, z1 = (cell.cz + 1) * CELL;
+      for (const yy of [0, 12]) {
+        for (const xx of [x0, x1]) {
+          for (const zz of [z0, z1]) {
+            const cw = e[3] * xx + e[7] * yy + e[11] * zz + e[15];
+            if (cw <= 0.01) continue;                         // derrière la caméra
+            v.set(xx, yy, zz).applyMatrix4(this._vp);
+            if (v.x > -M && v.x < M && v.y > -M && v.y < M && v.z > -M && v.z < M) { visible = true; break; }
+          }
+          if (visible) break;
+        }
+        if (visible) break;
+      }
+      if (visible !== cell.group.visible) cell.group.visible = visible;
+      cell.offT = visible ? 0 : cell.offT + 1;
+    }
   }
 
   makeSigns(c) {
@@ -658,7 +820,18 @@ export class World {
     } else G = [0, 9];
     const th = Math.atan2(d[0], d[1]), s = Math.sin(th), c = Math.cos(th);
     const L2W = (lx, lz) => [G[0] + lx * c + lz * s, G[1] - lx * s + lz * c];
-    this.college = { G, th, L2W, d, via, street: road ? road.name : '', spawn: L2W(0, 2.4), npc: L2W(3.5, -14), workshop: L2W(0.6, -30), terminal: L2W(-3.1, -26.5), yaw: th, hint: !!E };
+    // Emprise réelle de l'établissement (OpenStreetMap) : sert à respecter ses proportions.
+    let site = null;
+    if (this.schoolSites.length) {
+      let best = null;
+      for (const s of this.schoolSites) {
+        const o = obb(s.poly); if (!o) continue;
+        const area = Math.abs(polyArea(s.poly));
+        if (!best || area > best.area) best = { o, area, poly: s.poly };
+      }
+      if (best) site = { w: best.o.hu * 2, h: best.o.hv * 2, ang: best.o.ang, cx: best.o.cx, cz: best.o.cz, poly: best.poly };
+    }
+    this.college = { G, th, L2W, d, via, street: road ? road.name : '', spawn: L2W(0, 2.4), npc: L2W(3.5, -14), workshop: L2W(0.6, -30), terminal: L2W(-3.1, -26.5), yaw: th, hint: !!E, site };
     this.addExclusionOBB(G[0], G[1], th, 13.5, 37, 3);
   }
 
@@ -734,13 +907,50 @@ export class World {
     for (let k = 0; k < 6; k++) box(0.5, 1.8, 0.45, 3.7, 0.9, -24.2 - k * 0.5, new THREE.MeshStandardMaterial({ color: k % 2 ? 0x2e86de : 0x34495e, roughness: 0.6 }));
     const lamp = new THREE.PointLight(0xfff2d0, 40, 22); lamp.position.set(0, 3.4, -28); g.add(lamp);
 
-    // ----- cour : drapeaux, bancs, arbres -----
-    const flag = (cols, x) => {
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 7, 6), new THREE.MeshStandardMaterial({ color: 0xb9bcc2, metalness: 0.7 })); pole.position.set(x, 3.5, -3); g.add(pole);
-      const tex = canvasTex(96, 64, (c2, W, H) => { cols.forEach((col, i) => { c2.fillStyle = col; c2.fillRect(i * W / cols.length, 0, W / cols.length, H); }); }, false);
-      const f = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.2), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide })); f.position.set(x + 0.95, 6.2, -3); g.add(f);
+    // ----- proportions réelles de l'emprise OSM (235 × 138 m) -----
+    if (C.site) {
+      const ratio = C.site.w / C.site.h, halfW = Math.min(58, Math.max(24, C.site.w * 0.22)), halfD = halfW / ratio;
+      const wingD = Math.max(18, halfD * 1.5);
+      for (const sx of [-1, 1]) box(9, 8.5, wingD, sx * 16.5, 4.25, -12, brick);
+      box(halfW * 2, 7.5, 9, 0, 3.75, -12 - wingD / 2 - 4.5, brick);
+      box(halfW * 2, 0.5, 10, 0, 7.75, -12 - wingD / 2 - 4.5, new THREE.MeshStandardMaterial({ color: 0x4b4f58 }));
+    }
+
+    // ----- drapeaux dessinés en vectoriel à l'entrée : France, Europe, Angleterre -----
+    const flagCanvas = kind => canvasTex(192, 128, (c2, W, H) => {
+      c2.fillStyle = '#fff'; c2.fillRect(0, 0, W, H);
+      if (kind === 'fr') {
+        ['#0055a4', '#fff', '#ef4135'].forEach((col, i) => { c2.fillStyle = col; c2.fillRect(i * W / 3, 0, W / 3, H); });
+      } else if (kind === 'eu') {
+        c2.fillStyle = '#003399'; c2.fillRect(0, 0, W, H);
+        c2.fillStyle = '#ffcc00'; c2.font = '700 17px sans-serif'; c2.textAlign = 'center'; c2.textBaseline = 'middle';
+        for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6 - Math.PI / 2; c2.fillText('★', W / 2 + Math.cos(a) * W * 0.24, H / 2 + Math.sin(a) * H * 0.3); }
+      } else {
+        c2.fillStyle = '#fff'; c2.fillRect(0, 0, W, H);
+        c2.fillStyle = '#ce1124'; c2.fillRect(W * 0.44, 0, W * 0.12, H); c2.fillRect(0, H * 0.42, W, H * 0.16);
+      }
+    }, false);
+    const flag = (kind, x) => {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 7, 6), new THREE.MeshStandardMaterial({ color: 0xb9bcc2, metalness: 0.7 })); pole.position.set(x, 3.5, 0.8); g.add(pole);
+      const f = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.26), new THREE.MeshBasicMaterial({ map: flagCanvas(kind), side: THREE.DoubleSide })); f.position.set(x + 1.02, 6.15, 0.8); g.add(f);
     };
-    flag(['#0055a4', '#ffffff', '#ef4135'], -10); flag(['#12306a', '#f2c14e', '#12306a'], -8.3);
+    flag('fr', -10.4); flag('eu', -8.5); flag('uk', -6.6);
+
+    // ----- blason de Saint-Jean : écu bleu à l'aigle d'or, au-dessus du portail -----
+    const arms = canvasTex(256, 320, (c2, W, H) => {
+      c2.clearRect(0, 0, W, H);
+      c2.beginPath(); c2.moveTo(16, 14); c2.lineTo(W - 16, 14); c2.lineTo(W - 16, H * 0.6);
+      c2.quadraticCurveTo(W - 20, H * 0.87, W / 2, H - 10); c2.quadraticCurveTo(20, H * 0.87, 16, H * 0.6); c2.closePath();
+      c2.fillStyle = '#12306a'; c2.fill(); c2.strokeStyle = '#f2c14e'; c2.lineWidth = 9; c2.stroke();
+      c2.fillStyle = '#f2c14e'; c2.beginPath();
+      c2.moveTo(W / 2, H * 0.24); c2.lineTo(W * 0.7, H * 0.34); c2.lineTo(W * 0.63, H * 0.44); c2.lineTo(W * 0.74, H * 0.47);
+      c2.lineTo(W * 0.58, H * 0.66); c2.lineTo(W / 2, H * 0.55); c2.lineTo(W * 0.42, H * 0.66); c2.lineTo(W * 0.26, H * 0.47);
+      c2.lineTo(W * 0.37, H * 0.44); c2.lineTo(W * 0.3, H * 0.34); c2.closePath(); c2.fill();
+      c2.fillStyle = '#12306a'; c2.beginPath(); c2.arc(W / 2, H * 0.31, 9, 0, Math.PI * 2); c2.fill();
+      c2.fillStyle = '#fff'; c2.font = '700 22px serif'; c2.textAlign = 'center'; c2.fillText('SAINT-JEAN', W / 2, H * 0.79, W - 30);
+    }, false);
+    const shield = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 2.75), new THREE.MeshBasicMaterial({ map: arms, transparent: true, side: THREE.DoubleSide }));
+    shield.position.set(0, 7.7, 0.85); g.add(shield);
     for (const x of [-6, 6]) { box(2.2, 0.08, 0.5, x, 0.5, -17, oak); box(0.1, 0.5, 0.4, x - 0.9, 0.25, -17, oak); box(0.1, 0.5, 0.4, x + 0.9, 0.25, -17, oak); }
     for (const [x, z] of [[-10, -9], [10, -9], [-10, -19], [10, -19]]) {
       const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, 2.6, 7), new THREE.MeshStandardMaterial({ color: 0x6b4a2d })); tr.position.set(x, 1.3, z); tr.castShadow = true; g.add(tr);

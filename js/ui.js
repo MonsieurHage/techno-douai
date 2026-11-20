@@ -216,7 +216,7 @@ export class UI {
   // Plan de la commune : fond pré-dessiné (canvas), marqueurs dynamiques, zoom (molette) et déplacement (glisser)
   openMap({ base, bounds, markers, player, label }) {
     return new Promise(res => {
-      const c = this.openModal(`<div class="q-head"><span class="chip lv">Plan de Douai</span><span class="chip">${esc(label || '')}</span></div><canvas id="mapcv" width="980" height="600"></canvas><div class="legend"><span><i style="background:#00e5ff"></i>Objectif</span><span><i style="background:#f2c14e"></i>Collège</span><span><i style="background:#ffd23f"></i>Borne ⚡</span><span><i style="background:#4cff9a"></i>Matériaux ♻️</span><span><i style="background:#ff2d55"></i>Drone</span><span><i style="background:#fff"></i>Toi</span></div><div class="actions"><button class="btn" id="mf">Ville entière</button><button class="btn" id="mm2">Ma position</button><button class="btn primary" id="mx">Fermer (M)</button></div>`, 'wide');
+      const c = this.openModal(`<div class="q-head"><span class="chip lv">🗺️ Vue de dessus · Plan de Douai</span><span class="chip">${esc(label || '')}</span></div><canvas id="mapcv" width="980" height="600"></canvas><div class="legend"><span><i style="background:#00e5ff"></i>Objectif</span><span><i style="background:#f2c14e"></i>Collège / Saint-Jean</span><span><i style="background:#ffd23f"></i>Borne ⚡</span><span><i style="background:#4cff9a"></i>Matériaux ♻️</span><span><i style="background:#ff2d55"></i>Drone</span><span>⛪ Église</span><span>🏰 Beffroi</span><span>🚉 Gare · rails</span><span><i style="background:#fff"></i>Toi</span></div><div class="actions"><button class="btn" id="mf">Ville entière</button><button class="btn" id="mm2">Ma position</button><button class="btn primary" id="mx">Fermer (M)</button></div>`, 'wide');
       const cv = c.querySelector('#mapcv'), g = cv.getContext('2d'), W = cv.width, H = cv.height;
       const bw = bounds.maxx - bounds.minx, bh = bounds.maxz - bounds.minz, fit = Math.min(W / bw, H / bh) * 0.96;
       const v = { cx: (bounds.minx + bounds.maxx) / 2, cz: (bounds.minz + bounds.maxz) / 2, ppm: fit };
@@ -225,9 +225,23 @@ export class UI {
         const x0 = (bounds.minx - v.cx) * v.ppm + W / 2, z0 = (bounds.minz - v.cz) * v.ppm + H / 2;
         g.drawImage(base, x0, z0, bw * v.ppm, bh * v.ppm);
         const S2 = (x, z) => [(x - v.cx) * v.ppm + W / 2, (z - v.cz) * v.ppm + H / 2];
-        for (const m of markers()) { const [x, z] = S2(m.x, m.z); if (x < -10 || z < -10 || x > W + 10 || z > H + 10) continue; g.fillStyle = m.c; g.strokeStyle = '#000'; g.lineWidth = 1.5; g.beginPath(); g.arc(x, z, m.r || 4, 0, 6.283); g.fill(); g.stroke(); }
+        for (const m of markers()) {
+          const [x, z] = S2(m.x, m.z); if (x < -10 || z < -10 || x > W + 10 || z > H + 10) continue;
+          if (m.ico) { g.font = '700 22px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(m.ico, x, z); continue; }
+          g.fillStyle = m.c; g.strokeStyle = '#000'; g.lineWidth = 1.5; g.beginPath(); g.arc(x, z, m.r || 4, 0, 6.283); g.fill(); g.stroke();
+        }
         const p = player(), [px, pz] = S2(p.x, p.z);
         g.save(); g.translate(px, pz); g.rotate(-p.h); g.fillStyle = '#fff'; g.strokeStyle = '#000'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -11); g.lineTo(7, 8); g.lineTo(0, 4); g.lineTo(-7, 8); g.closePath(); g.fill(); g.stroke(); g.restore();
+        // boussole et échelle : le plan reste lisible même après déplacement/zoom
+        g.save(); g.translate(W - 48, 48); g.fillStyle = 'rgba(8,14,28,.85)'; g.strokeStyle = '#00e5ff'; g.lineWidth = 2;
+        g.beginPath(); g.arc(0, 0, 28, 0, 6.283); g.fill(); g.stroke();
+        g.fillStyle = '#fff'; g.font = '700 17px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('N', 0, -18);
+        g.strokeStyle = '#fff'; g.beginPath(); g.moveTo(0, -12); g.lineTo(6, 9); g.lineTo(0, 4); g.lineTo(-6, 9); g.closePath(); g.fill(); g.restore();
+        let dist = 100, bar = dist * v.ppm;
+        if (bar > 260) { dist = 50; bar = dist * v.ppm; } else if (bar < 70) { dist = 250; bar = dist * v.ppm; }
+        g.fillStyle = 'rgba(8,14,28,.85)'; g.fillRect(14, H - 44, bar + 24, 30);
+        g.fillStyle = '#fff'; g.font = '600 14px sans-serif'; g.textAlign = 'left'; g.fillRect(24, H - 24, bar, 3);
+        g.fillText(dist + ' m', 24, H - 32);
       };
       draw();
       let drag = null;

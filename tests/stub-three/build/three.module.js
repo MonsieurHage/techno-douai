@@ -97,6 +97,7 @@ export class Matrix4 {
     return this;
   }
   makeRotationX(t) { const c = Math.cos(t), s = Math.sin(t); this.elements = [1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]; return this; }
+  makeRotationY(t) { const c = Math.cos(t), s = Math.sin(t); this.elements = [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]; return this; }
   makeTranslation(x, y, z) { this.identity(); this.elements[12] = x; this.elements[13] = y; this.elements[14] = z; return this; }
   lookAt(eye, target, up) {
     const z = new Vector3().subVectors(eye, target); if (z.lengthSq() === 0) z.z = 1; z.normalize();
@@ -249,6 +250,7 @@ export class BufferGeometry {
   }
   translate(x, y, z) { return this.applyMatrix4(new Matrix4().makeTranslation(x, y, z)); }
   rotateX(a) { return this.applyMatrix4(new Matrix4().makeRotationX(a)); }
+  rotateY(a) { return this.applyMatrix4(new Matrix4().makeRotationY(a)); }
   computeVertexNormals() {
     const p = this.attributes.position, idx = this.index, nrm = new Float32Array(p.count * 3), v = i => [p.getX(i), p.getY(i), p.getZ(i)];
     const tri = (a, b, c) => {

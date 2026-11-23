@@ -102,7 +102,7 @@ const meta = { source: '', date: '', real: true };
 const keys = {};
 const P = { x: 0, z: 0, y: 0, vy: 0, vx: 0, vz: 0, h: 0, mesh: null, human: null, car: null, step: 0 };
 const cam = { yaw: 0, pitch: 0.35, dist: 5.5, cd: 5.5, lastMouse: 0 };
-const G = { inter: [], spots: [], stations: [], cars: [], traffic: [], peds: [], drones: [], objMesh: [], target: null, emp: 0, fx: [], core: null, bossCool: 0, trainCool: 0, busy: false, taunt: 60, street: '', zoneSaid: '', t: 0, saveT: 0, spawnT: 0, lastLvl: 1, sunPos: new THREE.Vector3(0, 120, 50), safe: false, lockErr: 0, noLock: false, limT: 0, errN: 0, dayT: 9, mapBase: null, poi: {}, pathCum: null };
+const G = { inter: [], spots: [], stations: [], charges: [], cars: [], traffic: [], peds: [], drones: [], objMesh: [], target: null, emp: 0, fx: [], core: null, bossCool: 0, trainCool: 0, busy: false, taunt: 60, street: '', zoneSaid: '', t: 0, saveT: 0, spawnT: 0, lastLvl: 1, sunPos: new THREE.Vector3(0, 120, 50), safe: false, lockErr: 0, noLock: false, limT: 0, errN: 0, dayT: 9, mapBase: null, poi: {}, pathCum: null };
 
 // ---------------- chargement de la ville ----------------
 function setLoad(p, msg) {
@@ -230,7 +230,7 @@ function setupObjects() {
     const k = Math.floor(Math.random() * (p.pts.length - 1)), a = p.pts[k], b = p.pts[k + 1], t = Math.random(), dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1;
     const x = a[0] + dx * t + dz / l * (p.w / 2 - 1.6), z = a[1] + dz * t - dx / l * (p.w / 2 - 1.6);
     if (Math.hypot(x - C.G[0], z - C.G[1]) < 22 || !world.inBounds(x, z) || !world.isFree(x, z, 2.5)) continue;
-    const car = { ...E.makeCar(cols[i % cols.length]), x, z, h: Math.atan2(dx / l, dz / l), speed: 0 };
+    const car = { ...E.makeCar(cols[i % cols.length], true), x, z, h: Math.atan2(dx / l, dz / l), speed: 0 };
     car.group.position.set(x, 0, z); car.group.rotation.y = car.h; scene.add(car.group); G.cars.push(car); i++;
   }
   // bornes d'énergie et matériaux lowtech : autour du collège, puis dans toute la commune
@@ -242,6 +242,14 @@ function setupObjects() {
     G.inter.push({ id: 'st' + G.stations.length, x: p[0], z: p[1], r: 3.2, label: 'Recharger l’énergie (borne solaire)', ok: () => true, use: () => useStation(st) });
   }
   taken.push(...sNear, ...sFar);
+  // recharges d'énergie portatives : ramassables sans quiz, réapparaissent au bout de 2 minutes
+  const eNear = scatter(16, 40, 700, 55, taken), eFar = scatter(24, 700, 1e9, 110, taken.concat(eNear));
+  for (const p of eNear.concat(eFar)) {
+    const m = E.makeEnergy(); m.position.set(p[0], 0, p[1]); world.cellOf(p[0], p[1]).group.add(m);
+    const cell = { x: p[0], z: p[1], mesh: m, avail: true, back: 0 }; G.charges.push(cell);
+    G.inter.push({ id: 'en' + G.charges.length, x: p[0], z: p[1], r: 2.8, label: '⚡ Ramasser une recharge d’énergie (+30)', ok: () => cell.avail, use: () => pickupEnergy(cell) });
+  }
+  taken.push(...eNear, ...eFar);
   const types = Object.keys(ITEMS), rNear = scatter(56, 30, 700, 30, taken), rFar = scatter(90, 700, 1e9, 55, taken.concat(rNear));
   rNear.concat(rFar).forEach((p, i) => {
     const type = types[(i * 7 + (i >> 2)) % types.length], m = E.makeResource(type, ITEMS[type].couleur); m.position.set(p[0], 0, p[1]); world.cellOf(p[0], p[1]).group.add(m);
@@ -374,6 +382,15 @@ async function useStation(st) {
     const gain = r.ok ? 45 : 12; S.energie = Math.min(S.energieMax, S.energie + gain); st.cool = 90;
     ui.toast(r.ok ? `⚡ +${gain} énergie` : `⚡ +${gain} énergie (réponse fausse : recharge partielle)`, r.ok ? 'ok' : 'ko');
   } finally { G.busy = false; }
+}
+const CHARGE_GAIN = 30, CHARGE_BACK = 120;
+function pickupEnergy(cell) {
+  if (!cell.avail || !S) return;
+  if (S.energie >= S.energieMax - 0.5) { ui.toast('Énergie déjà pleine : garde la recharge pour plus tard.', '', 2000); return; }
+  const before = S.energie;
+  S.energie = Math.min(S.energieMax, S.energie + CHARGE_GAIN);
+  cell.avail = false; cell.mesh.visible = false; cell.back = CHARGE_BACK;
+  sfx.ok(); ui.toast(`⚡ +${Math.round(S.energie - before)} énergie`, 'ok', 2200);
 }
 function pickup(sp) {
   if (!sp.avail) return; sp.avail = false; sp.mesh.visible = false; sp.back = 240;
@@ -553,6 +570,7 @@ function mapMarkers() {
   const out = [], C = world.college, t = curTarget();
   out.push({ x: C.G[0], z: C.G[1], c: '#f2c14e', r: 6 });
   for (const st of G.stations) out.push({ x: st.x, z: st.z, c: '#ffd23f', r: 4 });
+  for (const c of G.charges) if (c.avail) out.push({ x: c.x, z: c.z, c: '#4cf1ff', r: 3.5 });
   for (const sp of G.spots) if (sp.avail) out.push({ x: sp.x, z: sp.z, c: '#4cff9a', r: 3 });
   for (const d of G.drones) out.push({ x: d.m.position.x, z: d.m.position.z, c: '#ff2d55', r: 4 });
   for (const L of world.landmarks) out.push({ x: L.x, z: L.z, c: '#fff', r: 5, ico: L.kind === 'church' ? '⛪' : L.kind === 'belfry' ? '🏰' : '🚉' });
@@ -647,7 +665,9 @@ function updateTraffic(dt) {
   }
   const pc = P.car;
   for (let i = G.traffic.length - 1; i >= 0; i--) {
-    const f = G.traffic[i]; f.step(dt); if (f.car) f.car.wheels.forEach(w => { w.rotation.x += f.speed * dt * 2.6; });
+    const f = G.traffic[i]; f.step(dt);
+    if (f.done) { scene.remove(f.mesh); G.traffic.splice(i, 1); continue; }   // une voiture ne revient pas en arrière : elle quitte la ville
+    if (f.car) f.car.wheels.forEach(w => { w.rotation.x += f.speed * dt * 2.6; });
     const d = Math.hypot(f.x - P.x, f.z - P.z);
     if (d > 330) { scene.remove(f.mesh); G.traffic.splice(i, 1); continue; }
     if (d < 2.8 && f.pause <= 0) {
@@ -657,7 +677,9 @@ function updateTraffic(dt) {
     }
   }
   for (let i = G.peds.length - 1; i >= 0; i--) {
-    const f = G.peds[i]; f.step(dt); E.animHuman(f.human, f.speed * 1.4, G.t * 2.2 + i);
+    const f = G.peds[i]; f.step(dt);
+    if (f.done) { scene.remove(f.mesh); G.peds.splice(i, 1); continue; }
+    E.animHuman(f.human, f.speed * 1.4, G.t * 2.2 + i);
     if (Math.hypot(f.x - P.x, f.z - P.z) > 200) { scene.remove(f.mesh); G.peds.splice(i, 1); }
   }
 }
@@ -683,6 +705,10 @@ function updateFx(dt) {
   for (const m of G.objMesh) if (m.userData.ring) m.userData.ring.rotation.z += dt * 2;
   if (G.core) { G.core.rotation.y += dt * 0.8; G.core.children.forEach((c, i) => { if (i > 0) c.rotation.x += dt * (0.4 + i * 0.2); }); }
   for (const st of G.stations) { if (st.cool > 0) { st.cool -= dt; st.mesh.userData.ball.material.color.setHex(0x555555); } else { st.mesh.userData.ball.material.color.setHex(0xffd23f); st.mesh.userData.ring.rotation.z += dt; } }
+  for (const c of G.charges) {
+    if (!c.avail) { c.back -= dt; if (c.back <= 0) { c.avail = true; c.mesh.visible = true; } }
+    else { c.mesh.rotation.y += dt * 0.9; c.mesh.userData.ring.rotation.z += dt * 1.6; }
+  }
   for (const sp of G.spots) { if (!sp.avail) { sp.back -= dt; if (sp.back <= 0) { sp.avail = true; sp.mesh.visible = true; } } else sp.mesh.rotation.y += dt * 0.6; }
 }
 
@@ -732,6 +758,7 @@ function drawMinimap() {
   mctx.font = `700 ${13 / s}px sans-serif`; mctx.textAlign = 'center'; mctx.textBaseline = 'middle';
   for (const L of world.landmarks) if (Math.hypot(L.x - P.x, L.z - P.z) < 180) mctx.fillText(L.kind === 'church' ? '⛪' : L.kind === 'belfry' ? '🏰' : '🚉', L.x, L.z);
   for (const st of G.stations) dot(st.x, st.z, '#ffd23f', 3.5);
+  for (const c of G.charges) if (c.avail) dot(c.x, c.z, '#4cf1ff', 3.2);
   for (const sp of G.spots) if (sp.avail) dot(sp.x, sp.z, '#4cff9a', 3);
   for (const d of G.drones) dot(d.m.position.x, d.m.position.z, '#ff2d55', 4);
   const t = curTarget(); if (t) { const dx = t.x - P.x, dz = t.z - P.z, dd = Math.hypot(dx, dz), mx = 80 / s, kk = dd > mx ? mx / dd : 1; dot(P.x + dx * kk, P.z + dz * kk, '#00e5ff', 6); }

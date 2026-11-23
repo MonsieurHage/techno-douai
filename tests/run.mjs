@@ -307,6 +307,17 @@ SCENARIOS.push({
     await frames(page, 4);
     check('abandon d’un défi (Échap) : fenêtre fermée, jeu débloqué, SANS ouvrir le menu', await page.evaluate(() => !window.TD.ui.menuOpen && !window.TD.ui.modalOpen && !window.TD.G.busy));
 
+    // ---- F2. recharges d'énergie portatives (sans quiz)
+    const charge = await page.evaluate(() => {
+      const T = window.TD, c = T.G.charges[0], inter = T.G.inter.find(i => i.id === 'en1');
+      T.S.energie = 20;
+      if (!c || !inter) return null;
+      inter.use();
+      return { n: T.G.charges.length, gained: T.S.energie - 20, avail: c.avail, visible: c.mesh.visible };
+    });
+    check('recharges d’énergie portatives réparties dans la ville', !!charge && charge.n >= 20, charge && 'nombre : ' + charge.n);
+    check('ramasser une recharge : +30 énergie, objet masqué et indisponible', !!charge && charge.gained === 30 && !charge.avail && !charge.visible, charge && JSON.stringify(charge));
+
     // ---- G. ramassage réel d'un matériau
     const spot = await page.evaluate(() => { const sp = window.TD.G.spots.find(s => s.type === 'bois'); return sp ? [sp.x, sp.z, window.TD.G.spots.length] : null; });
     check('matériaux lowtech répartis (bois, plastique, métal, carton, câble)', !!spot && spot[2] >= 50, spot && 'spots : ' + spot[2]);
@@ -420,8 +431,18 @@ SCENARIOS.push({
     await page.evaluate(() => { const T = window.TD; T.S.corruption = 20; T.S.hour = 10.5; T.applyTime(10.5); });
 
     // ---- L. véhicule électrique
-    const car = await page.evaluate(() => { const c = window.TD.G.cars[0]; return c ? [c.x, c.z, window.TD.G.cars.length] : null; });
+    const car = await page.evaluate(() => { const c = window.TD.G.cars[0]; return c ? [c.x, c.z, window.TD.G.cars.length, c.group.children.filter(o => o.isSprite).length] : null; });
     check('véhicules électriques de service garés près du collège', !!car && car[2] >= 3, car && 'nombre : ' + car[2]);
+    check('les voitures que le joueur peut prendre portent « VTC »', !!car && car[3] > 0, car && 'sprite VTC : ' + car[3]);
+    const follow = await page.evaluate(async () => {
+      const { Follower } = await import('/js/entities.js');
+      const mesh = { position: { set() {} }, rotation: { y: 0 } };
+      const f = new Follower({ pts: [[0, 0], [50, 0]] }, mesh, 10, 1);
+      f.i = 0; f.t = 0.95; f.dir = 1; f.place();
+      const dir0 = f.dir; f.step(1);
+      return { done: f.done, dir0, dir: f.dir };
+    });
+    check('circulation : une voiture ne fait plus demi-tour en fin de rue', follow.done && follow.dir === follow.dir0, JSON.stringify(follow));
     if (car) {
       await tp(page, car[0] + 1.5, car[1]); await frames(page, 2);
       await page.keyboard.press('KeyF'); await frames(page, 2);

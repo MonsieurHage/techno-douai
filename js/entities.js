@@ -49,7 +49,20 @@ export function randomNPC() {
   return makeHuman({ top: p(tops), pants: p(pants), skin: p(skins), hair: p([0x2a1d14, 0x6b4a2d, 0xc9a66b, 0x111111]), bag: Math.random() < 0.35 ? p([0x2b2f3a, 0x8e44ad, 0x16a085, 0xc0392b]) : 0 });
 }
 
-export function makeCar(color = 0xd94040) {
+// Texture du panneau « VTC » (une seule fois, partagée par toutes les voitures du joueur).
+let vtcTex = null;
+function vtcTexture() {
+  if (vtcTex) return vtcTex;
+  const c = document.createElement('canvas'); c.width = 256; c.height = 72;
+  const x = c.getContext('2d');
+  x.fillStyle = '#101a2e'; x.fillRect(0, 0, 256, 72);
+  x.strokeStyle = '#66e3ff'; x.lineWidth = 4; x.strokeRect(3, 3, 250, 66);
+  x.fillStyle = '#bff4ff'; x.font = '700 46px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('VTC', 128, 38);
+  vtcTex = new THREE.CanvasTexture(c); vtcTex.colorSpace = THREE.SRGBColorSpace;
+  return vtcTex;
+}
+
+export function makeCar(color = 0xd94040, vtc = false) {
   const g = new THREE.Group(), wheels = [];
   const b = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.6, 4.2), M(color, { metalness: 0.5, roughness: 0.35 })); b.position.y = 0.65; b.castShadow = true; g.add(b);
   const c = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.55, 2.2), M(0x1b2733, { metalness: 0.7, roughness: 0.15 })); c.position.set(0, 1.2, -0.2); c.castShadow = true; g.add(c);
@@ -60,6 +73,22 @@ export function makeCar(color = 0xd94040) {
     const h = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.2, 0.1), new THREE.MeshStandardMaterial({ color: 0xfff6c0, emissive: 0x665a20 })); h.position.set(x, 0.7, 2.12); g.add(h);
     const t = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.2, 0.1), new THREE.MeshStandardMaterial({ color: 0xaa1111, emissive: 0x550000 })); t.position.set(x, 0.7, -2.12); g.add(t);
   }
+  if (vtc) {
+    // Seules les voitures que le joueur peut prendre portent la signalétique VTC.
+    const signMat = new THREE.MeshBasicMaterial({ map: vtcTexture(), side: THREE.DoubleSide, transparent: true });
+    for (const z of [0.34, -0.34]) {
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.34), signMat); sign.position.set(0, 1.74, z);
+      if (z < 0) sign.rotation.y = Math.PI;
+      g.add(sign);
+    }
+    for (const x of [-0.96, 0.96]) {
+      const decal = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.26), signMat); decal.position.set(x, 0.82, 0);
+      decal.rotation.y = x < 0 ? -Math.PI / 2 : Math.PI / 2;
+      g.add(decal);
+    }
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.12, 0.5), M(0x121c30, { emissive: 0x0d3f5c })); roof.position.set(0, 1.62, 0); g.add(roof);
+    const label = makeLabel('VTC', '#8be9ff'); label.position.set(0, 2.45, 0); label.scale.set(2.2, 0.55, 1); g.add(label);
+  }
   return { group: g, wheels };
 }
 
@@ -68,7 +97,7 @@ export class Follower {
   constructor(path, mesh, speed, offset) {
     this.path = path; this.mesh = mesh; this.speed = speed; this.off = offset;
     this.i = Math.floor(Math.random() * Math.max(1, path.pts.length - 1)); this.t = Math.random(); this.dir = Math.random() < 0.5 ? 1 : -1;
-    this.x = 0; this.z = 0; this.h = 0; this.pause = 0; this.place();
+    this.x = 0; this.z = 0; this.h = 0; this.pause = 0; this.done = false; this.place();
   }
   place() {
     const p = this.path.pts, a = p[this.i], b = p[Math.min(this.i + 1, p.length - 1)], dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz) || 1;
@@ -77,11 +106,22 @@ export class Follower {
     this.h = Math.atan2(fx, fz); this.len = len;
   }
   step(dt) {
-    if (this.pause > 0) { this.pause -= dt; return; }
+    if (this.done || this.pause > 0) { if (this.pause > 0) this.pause -= dt; return; }
     const n = this.path.pts.length - 1; if (n < 1) return;
-    this.t += this.dir * this.speed * dt / (this.len || 1);
-    if (this.t >= 1) { if (this.i < n - 1) { this.i++; this.t = 0; } else { this.dir = -1; this.t = 1; } }
-    else if (this.t <= 0) { if (this.i > 0) { this.i--; this.t = 1; } else { this.dir = 1; this.t = 0; } }
+    let dist = this.speed * dt, guard = 0;
+    while (dist > 0 && guard++ < 12) {
+      const len = this.len || 1, remain = this.dir > 0 ? (1 - this.t) * len : this.t * len;
+      if (dist < remain) { this.t += this.dir * dist / len; break; }
+      dist -= remain;
+      if (this.dir > 0) {
+        if (this.i >= n - 1) { this.t = 1; this.done = true; return; }   // fin de rue : pas de demi-tour
+        this.i++; this.t = 0;
+      } else {
+        if (this.i <= 0) { this.t = 0; this.done = true; return; }
+        this.i--; this.t = 1;
+      }
+      this.place();                                                     // met à jour la longueur du nouveau tronçon
+    }
     this.place();
     this.mesh.position.set(this.x, 0, this.z); this.mesh.rotation.y = this.h;
   }
@@ -121,6 +161,32 @@ export function makeStation() {
   const ball = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), new THREE.MeshBasicMaterial({ color: 0xffd23f })); ball.position.y = 2.8; g.add(ball);
   const ring = new THREE.Mesh(new THREE.RingGeometry(1.2, 1.45, 28), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.7, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.06; g.add(ring);
   g.userData.ball = ball; g.userData.ring = ring; return g;
+}
+
+// Recharge d'énergie portative : petite batterie ⚡ ramassable dans la rue.
+let energyTex = null;
+function energyTexture() {
+  if (energyTex) return energyTex;
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d');
+  const gr = x.createRadialGradient(64, 64, 4, 64, 64, 62);
+  gr.addColorStop(0, 'rgba(120,245,255,.95)'); gr.addColorStop(1, 'rgba(0,110,190,.15)');
+  x.fillStyle = gr; x.beginPath(); x.arc(64, 64, 62, 0, 6.283); x.fill();
+  x.fillStyle = '#06263f'; x.beginPath();
+  x.moveTo(74, 16); x.lineTo(42, 70); x.lineTo(62, 70); x.lineTo(54, 112); x.lineTo(90, 56); x.lineTo(68, 56); x.closePath(); x.fill();
+  energyTex = new THREE.CanvasTexture(c); energyTex.colorSpace = THREE.SRGBColorSpace;
+  return energyTex;
+}
+export function makeEnergy() {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.85, 10), M(0x155f9c, { metalness: 0.6, roughness: 0.3, emissive: 0x073b66 }));
+  body.position.y = 0.58; body.castShadow = true; g.add(body);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.14, 10), M(0xdff8ff, { emissive: 0x4dd8ff })); cap.position.y = 1.07; g.add(cap);
+  const bolt = new THREE.Sprite(new THREE.SpriteMaterial({ map: energyTexture(), transparent: true, depthWrite: false, fog: false }));
+  bolt.position.y = 0.62; bolt.scale.set(0.95, 0.95, 1); g.add(bolt);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.12, 24), new THREE.MeshBasicMaterial({ color: 0x4cf1ff, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.06; g.add(ring);
+  g.userData.ring = ring; return g;
 }
 
 export function makeCore() {

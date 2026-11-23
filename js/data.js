@@ -413,11 +413,11 @@ export const RULES = [
     'Restaure les nœuds corrompus, fabrique des objets lowtech et vaincs le Noyau de Skynet au Beffroi. Chaque bonne réponse développe tes compétences de technologie, de la 5e à la 3e.'] },
   { t: 'Se déplacer', p: [
     'Z Q S D (ou flèches) : marcher · Maj : courir · Espace : sauter · Souris : caméra (clique dans la fenêtre pour la capturer) · Molette : zoom de la caméra.',
-    'E : interagir · F : monter dans un véhicule électrique de service / en descendre · R ou clic gauche : impulsion EMP · G : vélo-générateur portatif · M : plan de Douai · I : carnet de compétences · J : missions · Échap : menu.',
+    'E : interagir · F : monter dans un véhicule VTC (signalé « VTC ») / en descendre · R ou clic gauche : impulsion EMP · G : vélo-générateur portatif · M : plan de Douai · I : carnet de compétences · J : missions · Échap : menu.',
     'La carte est la vraie commune de Douai (plans OpenStreetMap). Tu ne peux pas en sortir : une barrière lumineuse marque sa limite. Tu commences devant l’entrée des élèves du collège, au 229 avenue du Maréchal Leclerc, portail ouvert.'] },
   { t: 'Les trois jauges', p: [
     'Intégrité 🛡️ : tes points de vie. À 0, tu es ramené(e) au collège avec 60 % d’intégrité. Elle se régénère hors de danger (vite dans la cour du collège).',
-    'Énergie ⚡ : courir, conduire et lancer l’EMP en consomment. À 0, tu avances deux fois moins vite. Recharge-toi aux bornes solaires (une question à la clé), avec un vélo-générateur ou grâce à une éolienne.',
+    'Énergie ⚡ : courir, conduire et lancer l’EMP en consomment. À 0, tu avances deux fois moins vite. Recharge-toi avec les recharges portatives ⚡ ramassées dans la rue (+30, réapparaissent au bout de 2 minutes), aux bornes solaires (une question à la clé), avec un vélo-générateur ou grâce à une éolienne.',
     'Corruption de Skynet ☠️ : elle monte avec le temps (environ 4 % par minute) et de 3 % à chaque erreur. À partir de 35 %, des drones apparaissent. À 100 %, Skynet prend le quartier et tu es ramené(e) au collège. Chaque bonne réponse (−2 %), nœud restauré (−6 %) et mission réussie (−8 %) la font baisser.'] },
   { t: 'Drones, EMP et zone protégée', p: [
     'Les drones de Skynet te poursuivent et abîment ton intégrité quand ils sont à moins de 3 mètres. Une impulsion EMP (R ou clic gauche, 15 énergie) neutralise ceux qui sont à moins de 15 mètres.',

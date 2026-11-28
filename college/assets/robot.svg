@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 455" role="img" aria-labelledby="title desc">
+<title id="title">Les composants d’un robot programmable</title><desc id="desc">Un capteur de distance transmet une information à une carte programmable qui commande les moteurs des roues.</desc>
+<defs><linearGradient id="chassis" x2="0" y2="1"><stop stop-color="#159195"/><stop offset="1" stop-color="#00656e"/></linearGradient><linearGradient id="metal" x2="1" y2="1"><stop stop-color="#f4fafb"/><stop offset="1" stop-color="#91aab3"/></linearGradient><linearGradient id="rubber"><stop stop-color="#35485a"/><stop offset="1" stop-color="#142330"/></linearGradient></defs>
+<ellipse cx="328" cy="349" rx="195" ry="28" fill="#143d3b" opacity=".10"/>
+<g transform="rotate(-23 432 249)"><rect x="407" y="198" width="53" height="101" rx="22" fill="#10212d"/><ellipse cx="444" cy="249" rx="30" ry="52" fill="url(#rubber)"/><ellipse cx="446" cy="249" rx="18" ry="34" fill="#607181"/><ellipse cx="447" cy="249" rx="8" ry="18" fill="#c7d5dc"/><path d="M423 207v14m-7 7v15m-2 8v15m7 9v12" stroke="#6b7d89" stroke-width="4"/></g>
+<path d="M176 219 348 152 460 234 284 305Z" fill="url(#chassis)" stroke="#07575e" stroke-width="2"/>
+<path d="M284 305 460 234 460 269 284 341Z" fill="#004f5b"/><path d="M176 219 284 305 284 341 176 254Z" fill="#0b8085"/>
+<path d="M193 228 349 168 440 233 283 288Z" fill="none" stroke="#9ed9ce" stroke-width="2" opacity=".7"/>
+<g fill="#c0dec3" stroke="#315d60" stroke-width="2"><circle cx="193" cy="224" r="5"/><circle cx="349" cy="170" r="5"/><circle cx="439" cy="233" r="5"/><circle cx="283" cy="288" r="5"/></g>
+<path d="M244 216 318 188 375 227 302 256Z" fill="#213545" stroke="#93afa8" stroke-width="3"/><path d="M263 215 314 196 354 224 304 242Z" fill="#0e1d28"/><path d="m270 219 23-9 19 14-22 9z" fill="#657d85"/>
+<g stroke="#e5ce70" stroke-width="4"><path d="m250 210-11-8m22 3-10-8m22 3-10-8m22 3-10-8m47 63 8 10m3-14 8 10m3-14 8 10"/></g>
+<path d="M321 200 350 189 371 204 343 215Z" fill="#cbd7dc"/><path d="m331 200 11-4 12 8-11 4z" fill="#495b68"/>
+<path d="M296 250v18l67-25v-9m-86 5-37 14v16" fill="none" stroke="#d6f27d" stroke-width="3"/>
+<g><path d="m312 278 91-35 1-43-91 36z" fill="#7baf8b" stroke="#24494e" stroke-width="2"/><path d="m313 236 91-36 7 7-91 35z" fill="#b4d2c2"/><ellipse cx="340" cy="246" rx="18" ry="24" transform="rotate(16 340 246)" fill="url(#metal)" stroke="#435b6b" stroke-width="2"/><ellipse cx="342" cy="246" rx="11" ry="17" transform="rotate(16 342 246)" fill="#132b39"/><ellipse cx="378" cy="231" rx="18" ry="24" transform="rotate(16 378 231)" fill="url(#metal)" stroke="#435b6b" stroke-width="2"/><ellipse cx="380" cy="231" rx="11" ry="17" transform="rotate(16 380 231)" fill="#132b39"/></g>
+<g transform="rotate(-22 202 303)"><rect x="171" y="249" width="56" height="107" rx="24" fill="#0c1d28"/><ellipse cx="182" cy="302" rx="35" ry="56" fill="url(#rubber)" stroke="#0c1d28" stroke-width="3"/><ellipse cx="182" cy="302" rx="23" ry="40" fill="#72818b"/><ellipse cx="181" cy="302" rx="15" ry="29" fill="#d4e0e2"/><ellipse cx="181" cy="302" rx="7" ry="15" fill="#55707a"/><path d="m165 258 3 12m-12 0 3 12m-8 0 3 12m-4 1 3 12m0 1 3 12m1 1 4 12m2 0 4 12" stroke="#647683" stroke-width="3"/></g>
+<g stroke="#4b6b71" fill="none" stroke-width="1.3"><path d="M296 204 231 106H70"/><path d="m370 219 76-103h128"/><path d="m440 272 46 91h91"/></g>
+<g fill="#006b70"><circle cx="296" cy="204" r="4"/><circle cx="370" cy="219" r="4"/><circle cx="440" cy="272" r="4"/></g>
+<g font-family="Arial,sans-serif" fill="#19373f" font-size="15" font-weight="700"><text x="70" y="85">Carte programmable</text><text x="445" y="96">Capteur de distance</text><text x="486" y="389">Moteurs et roues</text></g>
+<g font-family="Arial,sans-serif" fill="#526a70" font-size="11"><text x="70" y="127">Elle exécute les instructions.</text><text x="446" y="138">Il repère un obstacle.</text><text x="486" y="407">Ils produisent le mouvement.</text></g>
+</svg>

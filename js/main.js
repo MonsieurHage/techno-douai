@@ -468,6 +468,9 @@ function emp() {
 }
 
 // ---------------- entrées ----------------
+// KeyboardEvent.code désigne la touche physique (repères QWERTY) : sur un AZERTY, la touche « M »
+// a pour code « Semicolon ». On accepte donc le code physique ET la lettre imprimée (e.key).
+const keyIs = (e, code, letter) => e.code === code || (e.key || '').toLowerCase() === letter;
 // fromClick : seules les demandes faites par un clic comptent comme échecs (après Échap, le navigateur refuse une recapture immédiate sans geste)
 function tryLock(fromClick = false) { if (G.noLock) return; G.lockClick = fromClick; try { const p = canvas.requestPointerLock && canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch { /* refusé par le navigateur */ } }
 addEventListener('keydown', e => {
@@ -475,15 +478,15 @@ addEventListener('keydown', e => {
   keys[e.code] = true;
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
-  if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); toggleMenu(); return; }
+  if (keyIs(e, 'Escape', 'escape') || keyIs(e, 'KeyP', 'p')) { e.preventDefault(); toggleMenu(); return; }
   if (ui.menuOpen) return;
-  if (e.code === 'KeyE') interact();
-  else if (e.code === 'KeyF') toggleCar();
-  else if (e.code === 'KeyR') emp();
-  else if (e.code === 'KeyM') openMapView();
-  else if (e.code === 'KeyI') toggleMenu('skills');
-  else if (e.code === 'KeyJ') toggleMenu('missions');
-  else if (e.code === 'KeyG' && S.portableVelo > 0) { S.portableVelo--; S.energie = Math.min(S.energieMax, S.energie + 40); sfx.ok(); ui.toast('🚲 Vélo-générateur : +40 énergie (' + S.portableVelo + ' restant)', 'ok'); }
+  if (keyIs(e, 'KeyE', 'e')) interact();
+  else if (keyIs(e, 'KeyF', 'f')) toggleCar();
+  else if (keyIs(e, 'KeyR', 'r')) emp();
+  else if (keyIs(e, 'KeyM', 'm')) openMapView();
+  else if (keyIs(e, 'KeyI', 'i')) toggleMenu('skills');
+  else if (keyIs(e, 'KeyJ', 'j')) toggleMenu('missions');
+  else if (keyIs(e, 'KeyG', 'g') && S.portableVelo > 0) { S.portableVelo--; S.energie = Math.min(S.energieMax, S.energie + 40); sfx.ok(); ui.toast('🚲 Vélo-générateur : +40 énergie (' + S.portableVelo + ' restant)', 'ok'); }
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });

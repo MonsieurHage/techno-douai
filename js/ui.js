@@ -254,7 +254,7 @@ export class UI {
       c.querySelector('#mm2').onclick = () => { const p = player(); v.cx = p.x; v.cz = p.z; v.ppm = fit * 5; draw(); };
       const close = () => { removeEventListener('mouseup', release); this.closeModal(); res(); };
       c.querySelector('#mx').onclick = close;
-      this.keyHandler = e => { if (e.code === 'KeyM' || e.code === 'Escape') close(); };
+      this.keyHandler = e => { if (e.code === 'KeyM' || e.code === 'Escape' || (e.key || '').toLowerCase() === 'm') close(); };
     });
   }
 

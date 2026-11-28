@@ -377,6 +377,15 @@ SCENARIOS.push({
     await page.keyboard.press('KeyM'); await page.waitForSelector('#modal:not(.hidden) #mapcv');
     await page.keyboard.press('Escape'); await frames(page, 4);
     check('Échap referme le plan sans ouvrir le menu', await page.evaluate(() => !window.TD.ui.modalOpen && !window.TD.ui.menuOpen));
+    // Sur un clavier AZERTY, la touche imprimée « M » envoie code="Semicolon" et key="m".
+    const azertyM = () => page.evaluate(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Semicolon', key: 'm', bubbles: true }));
+      window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Semicolon', key: 'm', bubbles: true }));
+    });
+    await azertyM(); await page.waitForSelector('#modal:not(.hidden) #mapcv');
+    check('plan : la touche « M » imprimée fonctionne aussi en AZERTY', true);
+    await azertyM(); await frames(page, 4);
+    check('M AZERTY referme le plan', await page.evaluate(() => !window.TD.ui.modalOpen));
     await page.keyboard.press('Escape');
     await page.waitForSelector('#menu:not(.hidden) .menu-nav');
     for (const [tab, label] of [['missions', 'missions'], ['skills', 'competences'], ['stats', 'profil'], ['rules', 'regles'], ['board', 'classement'], ['opts', 'options'], ['about', 'apropos']]) {

@@ -414,6 +414,7 @@ export const RULES = [
   { t: 'Se déplacer', p: [
     'Z Q S D (ou flèches) : marcher · Maj : courir · Espace : sauter · Souris : caméra (clique dans la fenêtre pour la capturer) · Molette : zoom de la caméra.',
     'E : interagir · F : monter dans un véhicule VTC (signalé « VTC ») / en descendre · R ou clic gauche : impulsion EMP · G : vélo-générateur portatif · M : plan de Douai · I : carnet de compétences · J : missions · Échap : menu.',
+    'Les touches d’action sont reconnues telles qu’elles sont imprimées : le clavier peut être en AZERTY ou en QWERTY (la touche « M » ouvre le plan dans les deux cas).',
     'La carte est la vraie commune de Douai (plans OpenStreetMap). Tu ne peux pas en sortir : une barrière lumineuse marque sa limite. Tu commences devant l’entrée des élèves du collège, au 229 avenue du Maréchal Leclerc, portail ouvert.'] },
   { t: 'Les trois jauges', p: [
     'Intégrité 🛡️ : tes points de vie. À 0, tu es ramené(e) au collège avec 60 % d’intégrité. Elle se régénère hors de danger (vite dans la cour du collège).',

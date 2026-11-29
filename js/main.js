@@ -158,7 +158,7 @@ function fixSave() {
   S.inv = Object.assign({}, base, S.inv); S.tot = Object.assign({}, base, S.tot);
   S.mastery = S.mastery || {}; S.missions = S.missions || {}; S.crafted = S.crafted || []; S.badges = S.badges || []; S.recent = S.recent || [];
   S.energieMax = S.energieMax || 100; S.integriteMax = S.integriteMax || 100; S.streak = S.streak || 0; S.dist = S.dist || 0; S.kills = S.kills || 0; S.droneQuest = S.droneQuest || 0;
-  S.xp = S.xp || 0; S.score = S.score || 0; S.playtime = S.playtime || 0; S.portableVelo = S.portableVelo || 0;
+  S.xp = S.xp || 0; S.score = S.score || 0; S.playtime = S.playtime || 0; S.portableVelo = S.portableVelo || 0; S.victoryDone = S.victoryDone || false;
   S.energie = clamp(isFinite(S.energie) ? S.energie : 100, 0, S.energieMax); S.integrite = clamp(isFinite(S.integrite) ? S.integrite : 100, 1, S.integriteMax); S.corruption = clamp(isFinite(S.corruption) ? S.corruption : 10, 0, 100);
   if (!NIVEAUX[S.niveau]) S.niveau = '5e';
   for (const k of Object.keys(S.mastery)) if (!NOTIONS.some(n => n.id === k)) delete S.mastery[k];      // anciens identifiants
@@ -229,6 +229,12 @@ function setupObjects() {
   const em = E.makeStation(); em.position.set(energyTerminal[0], 0, energyTerminal[1]); world.cellOf(energyTerminal[0], energyTerminal[1]).group.add(em);
   const est = { x: energyTerminal[0], z: energyTerminal[1], mesh: em, cool: 0 }; G.stations.push(est);
   G.inter.push({ id: 'stCollege', x: energyTerminal[0], z: energyTerminal[1], r: 3.2, label: 'Recharger l’énergie (borne solaire)', ok: () => true, use: () => useStation(est) });
+  // Borne de recharge solaire dans la cour de Saint Jean
+  const courtStation = C.L2W(0, -6);
+  const cl = E.makeLabel('Borne solaire', '#ffd23f'); cl.position.set(courtStation[0], 2.4, courtStation[1]); scene.add(cl);
+  const cm = E.makeStation(); cm.position.set(courtStation[0], 0, courtStation[1]); world.cellOf(courtStation[0], courtStation[1]).group.add(cm);
+  const cst = { x: courtStation[0], z: courtStation[1], mesh: cm, cool: 0 }; G.stations.push(cst);
+  G.inter.push({ id: 'stCourt', x: courtStation[0], z: courtStation[1], r: 3.2, label: 'Recharger l’énergie (borne solaire)', ok: () => true, use: () => useStation(cst) });
   // véhicules électriques de service garés près du collège
   const cols = [0xd94040, 0x2e86de, 0xf6b93b, 0x34495e, 0xecf0f1, 0x10ac84];
   for (let i = 0, tries = 0; i < 7 && tries < 60; tries++) {
@@ -295,6 +301,7 @@ function onAnswer(q, ok, mode = 'quiz') {
     if (mode !== 'train') { S.streak = 0; S.corruption = Math.min(100, S.corruption + 3); }
   }
   S.recent.push(q.id); if (S.recent.length > 16) S.recent.shift();
+  checkVictory();
 }
 function addXP(n) {
   S.xp += n; const l = levelOf(S.xp);
@@ -326,6 +333,18 @@ function completeMission(m) {
   const ms = mState(m); ms.done = true; ms.i = m.obj.length; addXP(m.xp); S.score += m.xp; S.corruption = Math.max(0, S.corruption - 8);
   ui.banner('Mission réussie', m.titre + ' · +' + m.xp + ' XP', 'ok'); sfx.level();
   const n = activeMission(); if (n) ui.toast('Nouvelle mission : ' + n.titre, 'xp', 6000);
+  checkVictory();
+}
+function checkVictory() {
+  if (S.victoryDone) return;
+  // Toutes les missions terminées
+  if (activeMission() !== null) return;
+  // Tous les QCM du programme validés (maîtrise === 3)
+  const allQcmValidated = NOTIONS.every(n => maitrise(S.mastery[n.id]) === 3);
+  if (!allQcmValidated) return;
+  S.victoryDone = true; S.bossDone = true; S.corruption = 0; S.score += 1000;
+  ui.result({ ok: NOTIONS.length, total: NOTIONS.length, win: true, title: 'Félicitations !', lines: ['Toutes les missions sont terminées et tous les QCM du programme sont validés.', 'Le jeu est terminé. Tu peux continuer en mode libre.'] });
+  save();
 }
 function trackerHtml() {
   const m = activeMission(); if (!m) return '<h4>Mode libre</h4><div class="d">Skynet est vaincue… pour l’instant. Continue de t’entraîner : collecte, fabrique, progresse !</div>';

@@ -7,7 +7,7 @@ export function newSave(pseudo, niveau) {
     tot: { bois: 0, plastique: 0, metal: 0, carton: 0, cable: 0 },
     crafted: [], missions: {}, mastery: {}, badges: [], kills: 0, droneQuest: 0, streak: 0,
     pos: null, hour: new Date().getHours() + new Date().getMinutes() / 60,
-    created: Date.now(), playtime: 0, bossDone: false, recent: [], portableVelo: 0
+    created: Date.now(), playtime: 0, bossDone: false, victoryDone: false, recent: [], portableVelo: 0
   };
 }
 export const levelOf = xp => Math.floor(Math.sqrt(xp / 40)) + 1;

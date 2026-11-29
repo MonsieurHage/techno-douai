@@ -921,8 +921,9 @@ export class World {
     // ----- proportions réelles de l'emprise OSM (235 × 138 m) -----
     if (C.site) {
       const ratio = C.site.w / C.site.h, halfW = Math.min(58, Math.max(24, C.site.w * 0.22)), halfD = halfW / ratio;
-      const wingD = Math.max(18, halfD * 1.5);
-      for (const sx of [-1, 1]) box(9, 8.5, wingD, sx * 16.5, 4.25, -12, brick);
+      // Bâtiments réduits pour ne pas déborder sur la route (z >= 0)
+      const wingD = Math.min(22, Math.max(18, halfD * 1.2));
+      for (const sx of [-1, 1]) box(9, 8.5, wingD, sx * 16.5, 4.25, -12 - wingD / 4, brick);
       box(halfW * 2, 7.5, 9, 0, 3.75, -12 - wingD / 2 - 4.5, brick);
       box(halfW * 2, 0.5, 10, 0, 7.75, -12 - wingD / 2 - 4.5, new THREE.MeshStandardMaterial({ color: 0x4b4f58 }));
     }

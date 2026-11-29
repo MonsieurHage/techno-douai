@@ -223,6 +223,12 @@ function setupObjects() {
   G.inter.push({ id: 'prof', x: C.npc[0], z: C.npc[1], r: 3.2, label: 'Parler à Mme Volta', ok: () => true, use: talkProf });
   G.inter.push({ id: 'atelier', x: C.workshop[0], z: C.workshop[1], r: 3.6, label: 'Atelier lowtech : fabriquer un objet', ok: () => true, use: useWorkshop });
   G.inter.push({ id: 'borne', x: C.terminal[0], z: C.terminal[1], r: 3.2, label: 'Borne d’entraînement : réviser une compétence', ok: () => true, use: useTerminal });
+  // Borne de rechargement d'énergie dans le collège (hall)
+  const energyTerminal = C.L2W(3.1, -26.5);
+  const el = E.makeLabel('Borne d’énergie', '#ffd23f'); el.position.set(energyTerminal[0], 2.4, energyTerminal[1]); scene.add(el);
+  const em = E.makeStation(); em.position.set(energyTerminal[0], 0, energyTerminal[1]); world.cellOf(energyTerminal[0], energyTerminal[1]).group.add(em);
+  const est = { x: energyTerminal[0], z: energyTerminal[1], mesh: em, cool: 0 }; G.stations.push(est);
+  G.inter.push({ id: 'stCollege', x: energyTerminal[0], z: energyTerminal[1], r: 3.2, label: 'Recharger l’énergie (borne solaire)', ok: () => true, use: () => useStation(est) });
   // véhicules électriques de service garés près du collège
   const cols = [0xd94040, 0x2e86de, 0xf6b93b, 0x34495e, 0xecf0f1, 0x10ac84];
   for (let i = 0, tries = 0; i < 7 && tries < 60; tries++) {

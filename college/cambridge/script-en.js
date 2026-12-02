@@ -86,16 +86,21 @@ tabs.forEach((tab, index) => {
   });
 });
 
-const menuToggle = document.querySelector(".menu-toggle");
-const nav = document.querySelector(".main-nav");
-menuToggle.addEventListener("click", () => {
-  const expanded = menuToggle.getAttribute("aria-expanded") === "true";
-  menuToggle.setAttribute("aria-expanded", String(!expanded));
-  menuToggle.setAttribute("aria-label", expanded ? "Open menu" : "Close menu");
-  nav.classList.toggle("is-open", !expanded);
-});
-nav.querySelectorAll("a").forEach((link) => link.addEventListener("click", () => {
-  nav.classList.remove("is-open");
-  menuToggle.setAttribute("aria-expanded", "false");
-  menuToggle.setAttribute("aria-label", "Open menu");
-}));
+const menuButton = document.querySelector("[data-menu-toggle]");
+const navigation = document.querySelector("#main-navigation");
+if (menuButton && navigation) {
+  const closeMenu = () => {
+    menuButton.setAttribute("aria-expanded", "false");
+    navigation.classList.remove("is-open");
+    document.body.classList.remove("menu-open");
+    menuButton.textContent = "Menu";
+  };
+  menuButton.addEventListener("click", () => {
+    const opening = menuButton.getAttribute("aria-expanded") !== "true";
+    menuButton.setAttribute("aria-expanded", String(opening));
+    navigation.classList.toggle("is-open", opening);
+    document.body.classList.toggle("menu-open", opening);
+    menuButton.textContent = opening ? "Close" : "Menu";
+  });
+  navigation.querySelectorAll("a").forEach((link) => link.addEventListener("click", closeMenu));
+}

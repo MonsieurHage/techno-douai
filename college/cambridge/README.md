@@ -19,3 +19,7 @@ Ouvrir `index.html` ou `en.html` dans un navigateur. Le sélecteur de langue rel
 - Cambridge Lower Secondary Computing (0860) : https://www.cambridgeinternational.org/programmes-and-qualifications/cambridge-lower-secondary/curriculum/computing/
 - Cambridge IGCSE Computer Science (0478) : https://www.cambridgeinternational.org/programmes-and-qualifications/cambridge-igcse-computer-science-0478/
 - Cambridge IGCSE Information and Communication Technology (0417) : https://www.cambridgeinternational.org/programmes-and-qualifications/cambridge-igcse-information-and-communication-technology-0417/
+
+
+- The Cambridge pages use the same top navigation pattern as the French college website.
+- The Cambridge pages include the Saint-Jean favicon and an active-learning section illustrated with images from the French site.
